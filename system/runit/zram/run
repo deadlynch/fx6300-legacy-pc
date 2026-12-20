@@ -1,0 +1,8 @@
+#!/bin/sh
+# swap em zram 12G lz4 (migrado do /etc/rc.local em 2026-12-19)
+exec 2>&1
+if ! grep -q '^/dev/zram' /proc/swaps; then
+    modprobe zram
+    dev=$(zramctl --find --size 12G --algorithm lz4) && mkswap "$dev" >/dev/null && swapon -p 100 "$dev"
+fi
+exec pause

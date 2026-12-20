@@ -1,0 +1,18 @@
+# Extras p/ não faltar depois (2026-12-20) - também listados no fx6300-modprobed.db
+# Controles
+CONFIG_BT_HIDP=m
+CONFIG_HID_STEAM=m
+CONFIG_HID_DRAGONRISE=m
+CONFIG_DRAGONRISE_FF=y
+CONFIG_HID_GREENASIA=m
+CONFIG_GREENASIA_FF=y
+CONFIG_HID_BETOP_FF=m
+# Rede USB (tethering Android novo / iPhone, adaptador USB-Ethernet Realtek)
+CONFIG_USB_NET_CDC_NCM=m
+CONFIG_USB_IPHETH=m
+CONFIG_USB_RTL8152=m
+# Diversos
+CONFIG_BINFMT_MISC=m
+CONFIG_I2C_CHARDEV=m
+CONFIG_CHR_DEV_SG=m
+CONFIG_USB_SERIAL_CP210X=m

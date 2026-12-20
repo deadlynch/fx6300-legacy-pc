@@ -1,0 +1,4 @@
+#!/bin/sh
+# 2026-12-20: o r8169 religa o EEE quando o link sobe; desliga de novo a cada up
+[ "$1" = enp3s0 ] && [ "$2" = up ] && /usr/bin/ethtool --set-eee enp3s0 eee off
+exit 0

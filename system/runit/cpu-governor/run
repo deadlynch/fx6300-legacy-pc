@@ -1,0 +1,29 @@
+#!/bin/sh
+# acpi_cpufreq loads ~10 s into boot, after runit starts this service, and comes up with ondemand.
+# Wait for its sysfs files, then set the governor on every core.
+GOV=ondemand
+i=0
+while [ ! -e /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ] && [ $i -lt 120 ]; do
+    sleep 1; i=$((i + 1))
+done
+sleep 2
+for governor in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ -w "$governor" ] && echo $GOV > "$governor"
+done
+
+# While the game runs, idle cores poll instead of halting in C1: a woken game thread then starts at once
+# (C2 is already off through processor.max_cstate=1). Polling keeps every core busy, so C1 comes back when the game exits.
+set_c1() {
+    for s in /sys/devices/system/cpu/cpu*/cpuidle/state1/disable; do
+        [ -w "$s" ] && echo "$1" > "$s"
+    done
+}
+state=0
+set_c1 0
+while :; do
+    if pgrep "^(totk|savagewind)" >/dev/null 2>&1; then want=1; else want=0; fi
+    if [ "$want" != "$state" ]; then
+        set_c1 "$want"; state=$want
+    fi
+    sleep 2
+done

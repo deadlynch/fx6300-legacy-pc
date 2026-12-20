@@ -1,0 +1,18 @@
+#!/bin/sh
+# Afinidade de interrupções (2026-12-20): GPU, rede, SATA, áudio e USB no
+# módulo 3 do FX-6300 (CPU4-5), deixando os módulos 1 e 2 (CPU0-3) livres
+# para o jogo. Para desfazer: sv down irq-affinity + rm /var/service/irq-affinity
+# (no próximo boot as interrupções voltam ao padrão).
+exec 2>&1
+CPUS=4-5
+PADRAO='amdgpu|enp3s0|ahci|snd_hda_intel|xhci_hcd|ehci_hcd|ohci_hcd'
+echo 30 > /proc/irq/default_smp_affinity        # bitmask 0b110000 = CPU4-5 p/ IRQs novas
+grep -E "$PADRAO" /proc/interrupts | while IFS=: read -r irq resto; do
+    irq=$(echo $irq)
+    if echo $CPUS > /proc/irq/$irq/smp_affinity_list 2>/dev/null; then
+        echo "irq $irq -> $CPUS: ${resto##* }"
+    else
+        echo "irq $irq: afinidade fixa pelo kernel (ignorada): ${resto##* }"
+    fi
+done
+exec pause

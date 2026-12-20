@@ -1,0 +1,31 @@
+# FX-6300 (Piledriver) + ASUS M5A78L-M/USB3 (AMD 760G/SB710): só AMD
+# CONFIG_CPU_SUP_INTEL is not set
+# CONFIG_CPU_SUP_CENTAUR is not set
+# CONFIG_CPU_SUP_ZHAOXIN is not set
+# CONFIG_CPU_SUP_HYGON is not set
+# CONFIG_AMD_MEM_ENCRYPT is not set
+# CONFIG_INTEL_IOMMU is not set
+# CONFIG_X86_INTEL_PSTATE is not set
+# CONFIG_X86_AMD_PSTATE is not set
+# CONFIG_X86_SGX is not set
+# CONFIG_INTEL_TDX_GUEST is not set
+CONFIG_X86_ACPI_CPUFREQ=m
+CONFIG_X86_ACPI_CPUFREQ_CPB=y
+CONFIG_X86_MCE_AMD=y
+CONFIG_AMD_NB=y
+CONFIG_MICROCODE=y
+CONFIG_SENSORS_K10TEMP=m
+CONFIG_SENSORS_FAM15H_POWER=m
+CONFIG_SENSORS_IT87=m
+CONFIG_NTSYNC=y
+CONFIG_TUN=m
+# cmdline embutida herdada (intel_pstate=passive) - inútil em AMD
+# CONFIG_CMDLINE_BOOL is not set
+# só fornecedor AMD (precisa PROCESSOR_SELECT, senão o Kconfig força todos)
+CONFIG_PROCESSOR_SELECT=y
+CONFIG_CPU_SUP_AMD=y
+
+# qdiscs p/ fq_codel como padrão (2026-12-19) - sem eles net.core.default_qdisc=fq_codel falha
+CONFIG_NET_SCH_FQ_CODEL=y
+CONFIG_NET_SCH_FQ=y
+CONFIG_NET_SCH_CAKE=m

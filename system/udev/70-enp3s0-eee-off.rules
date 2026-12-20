@@ -1,0 +1,2 @@
+# Desliga EEE na Realtek RTL8168f (evita quedas/picos de latência) - 2026-12-19
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="enp3s0", RUN+="/usr/sbin/ethtool --set-eee enp3s0 eee off"
