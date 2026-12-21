@@ -101,6 +101,7 @@ Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a 
 | Power cap | padrão |
 
 - `amdgpu.ppfeaturemask=0xffffffff` no GRUB libera o overdrive.
+- `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU de 128 para 512 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam os 128 GB padrão e fecham no carregamento.
 - O OC é aplicado no boot pelo serviço runit [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), que chama [`gpu/rx580-oc`](gpu/rx580-oc): um script com limites (`show | sclk | mclk | power | perf | reset`).
 - `MESA_SHADER_CACHE_MAX_SIZE=10G` para não recompilar shaders entre sessões.
 
@@ -167,7 +168,7 @@ Com [`system/dracut/10-hostonly.conf`](system/dracut/10-hostonly.conf), o initra
 [`system/grub-cmdline.txt`](system/grub-cmdline.txt):
 
 ```
-amdgpu.ppfeaturemask=0xffffffff mitigations=off loglevel=4 processor.max_cstate=1
+amdgpu.ppfeaturemask=0xffffffff amdgpu.vm_size=512 mitigations=off loglevel=4 processor.max_cstate=1
 nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepage=always ahci.mobile_lpm_policy=1
 ```
 
