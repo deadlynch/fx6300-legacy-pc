@@ -15,6 +15,7 @@ Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 20
 - [BIOS e overclock da CPU](#bios-e-overclock-da-cpu)
 - [Memória RAM](#memória-ram)
 - [GPU (RX 580)](#gpu-rx-580)
+  - [Resizable BAR num FX (sem suporte no BIOS)](#resizable-bar-num-fx-sem-suporte-no-bios)
 - [Kernel (linux-tkg)](#kernel-linux-tkg)
 - [Mesa recompilado para bdver2](#mesa-recompilado-para-bdver2)
 - [Ajustes do sistema](#ajustes-do-sistema)
@@ -43,6 +44,7 @@ Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 20
 | Gears of War: Reloaded (Proton, D3D12) | 1080p, preset alto | 60 FPS |
 | Warhammer 40,000: Dawn of War IV (Proton, D3D11/DXVK) | 1080p, tudo em Médio | 60 FPS |
 | Silent Hill 2 Remake (Proton, DX12) | trava em 30 + Lossless Scaling Frame Gen (lsfg-vk) 2× | 60 na tela |
+| Red Dead Redemption 2 (Proton, Vulkan) | 1080p, efeitos de GPU em Alto, async compute **off** | ~58 FPS (era 27–32 antes do [Resizable BAR](#resizable-bar-num-fx-sem-suporte-no-bios)) |
 
 Microbenchmarks da plataforma (4,2 GHz):
 
@@ -104,6 +106,44 @@ Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a 
 - `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU de 128 para 512 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam os 128 GB padrão e fecham no carregamento.
 - O OC é aplicado no boot pelo serviço runit [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), que chama [`gpu/rx580-oc`](gpu/rx580-oc): um script com limites (`show | sclk | mclk | power | perf | reset`).
 - `MESA_SHADER_CACHE_MAX_SIZE=10G` para não recompilar shaders entre sessões.
+
+### Resizable BAR num FX (sem suporte no BIOS)
+
+**É o ajuste de maior impacto deste repositório.** O BIOS da M5A78L-M não tem "Above 4G Decoding" nem "Resizable BAR", então a RX 580 só expõe **256 MB** da VRAM para a CPU. O controlador de memória do FX (família 15h, `1022:1601`) consegue rotear uma janela de 64 bits, mas o BIOS nunca configura isso.
+
+O kernel tem um ajuste específico para esses processadores (`pci_amd_enable_64bit_bar`, em `arch/x86/pci/fixup.c`) que programa essa janela direto nos registradores do controlador de memória. Ele vem desligado e é ativado por um parâmetro:
+
+```
+pci=big_root_window
+```
+
+Com a janela criada, o `amdgpu` vê que a placa aceita BAR maior e a redimensiona sozinho no boot:
+
+```
+$ cat /sys/bus/pci/devices/0000:01:00.0/resource0_resize
+0000000000003f00          # a placa aceita de 256 MB a 8 GB
+$ lspci -v -s 01:00.0 | grep prefetchable
+Memory at be00000000 (64-bit, prefetchable) [size=8G]
+$ cat /sys/class/drm/card0/device/mem_info_vis_vram_total
+8589934592
+```
+
+**Como o problema aparece.** No Red Dead Redemption 2 (Vulkan), a CPU e a GPU ficavam as duas longe do limite, mas o jogo não passava de 27–32 FPS. A memória de VRAM visível pela CPU estava cheia (250 de 256 MB, em `mem_info_vis_vram_used`), e uma thread do jogo gastava **72% do tempo no kernel** e 3% no próprio jogo. Ela ficava presa no ioctl de envio de comandos (`DRM_AMDGPU_CS`), com o kernel remanejando buffers para dentro e para fora da janela. Num FX, isso consome um núcleo inteiro.
+
+| RDR2, mesma cena e mesma config | BAR 256 MB | BAR 8 GB |
+|---|---|---|
+| FPS | 27–32 | **~58** |
+| Frametime | 18–133 ms | 11,6–23,4 ms |
+| GPU | 47–63% | 84–100% |
+| Tempo de kernel da thread de submissão | 72% | ~2% |
+
+Para diagnosticar em outro jogo, compare `user` e `sys` por thread em `/proc/<pid>/task/*/stat`. Uma thread com muito `sys` e com `/proc/<pid>/task/<tid>/syscall` apontando para o ioctl `0xc0186444` é esse caso.
+
+**Notas:**
+- Jogos D3D12 (vkd3d-proton) e D3D11 (DXVK) também passam a usar a BAR grande. Se algum piorar, desligue só nele: `VKD3D_CONFIG=no_upload_hvv` (vkd3d-proton).
+- O PCIe é 2.0. Escritas da CPU na VRAM passam pelo barramento, então um jogo que *lê* dessa memória pode ficar mais lento. Na prática o ganho supera a perda.
+- No RDR2, **async compute no RADV/Polaris derrubou para 16–21 FPS**: deixe desligado.
+- Em outras placas AM3/AM3+ com FX e chipset da AMD deve funcionar igual, mas não foi testado. Se não der boot, remova o parâmetro na tela do GRUB (`e`).
 
 ### Patch de driver (opcional)
 
@@ -168,8 +208,8 @@ Com [`system/dracut/10-hostonly.conf`](system/dracut/10-hostonly.conf), o initra
 [`system/grub-cmdline.txt`](system/grub-cmdline.txt):
 
 ```
-amdgpu.ppfeaturemask=0xffffffff amdgpu.vm_size=512 mitigations=off loglevel=4 processor.max_cstate=1
-nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepage=always ahci.mobile_lpm_policy=1
+amdgpu.ppfeaturemask=0xffffffff amdgpu.vm_size=512 pci=big_root_window mitigations=off loglevel=4
+processor.max_cstate=1 nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepage=always ahci.mobile_lpm_policy=1
 ```
 
 ---
