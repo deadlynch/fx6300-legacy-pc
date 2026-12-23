@@ -44,7 +44,7 @@ Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 20
 | Gears of War: Reloaded (Proton, D3D12) | 1080p, preset alto | 60 FPS |
 | Warhammer 40,000: Dawn of War IV (Proton, D3D11/DXVK) | 1080p, tudo em Médio | 60 FPS |
 | Silent Hill 2 Remake (Proton, DX12) | trava em 30 + Lossless Scaling Frame Gen (lsfg-vk) 2× | 60 na tela |
-| Red Dead Redemption 2 (Proton, Vulkan) | 1080p, efeitos de GPU em Alto, async compute **off** | ~58 FPS (era 27–32 antes do [Resizable BAR](#resizable-bar-num-fx-sem-suporte-no-bios)) |
+| Red Dead Redemption 2 (Proton, Vulkan) | 1080p + FSR 2 Qualidade, iluminação/AO/sombras em Alto, texturas Ultra, async compute **off** | 58–60 FPS (era 27–32 antes do [Resizable BAR](#resizable-bar-num-fx-sem-suporte-no-bios)) |
 
 Microbenchmarks da plataforma (4,2 GHz):
 
@@ -100,7 +100,7 @@ Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a 
 |---|---|
 | Núcleo | 1284 MHz (padrão) |
 | VRAM | **2000 MHz** (padrão 1750) |
-| Power cap | padrão |
+| Power cap | **140 W** (padrão 120 W; o RDR2 batia no teto e o clock caía para ~1230 MHz) |
 
 - `amdgpu.ppfeaturemask=0xffffffff` no GRUB libera o overdrive.
 - `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU de 128 para 512 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam os 128 GB padrão e fecham no carregamento.
