@@ -1,5 +1,7 @@
 # FX-6300 Legacy Gaming PC
 
+> 🇬🇧 **English:** [Resizable BAR on an AMD FX, no BIOS support needed](REBAR.en.md)
+
 Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 2048SP + Void Linux**, com kernel compilado para Piledriver (`-march=bdver2`), Mesa recompilado, overclock validado e um sistema enxugado para não roubar ciclo do jogo.
 
 É um projeto de hobby. Aqui ficam a configuração final e as configs de build para quem quiser montar algo parecido.
@@ -108,6 +110,8 @@ Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a 
 - `MESA_SHADER_CACHE_MAX_SIZE=10G` para não recompilar shaders entre sessões.
 
 ### Resizable BAR num FX (sem suporte no BIOS)
+
+*[English version](REBAR.en.md)*
 
 **É o ajuste de maior impacto deste repositório.** O BIOS da M5A78L-M não tem "Above 4G Decoding" nem "Resizable BAR", então a RX 580 só expõe **256 MB** da VRAM para a CPU. O controlador de memória do FX (família 15h, `1022:1601`) consegue rotear uma janela de 64 bits, mas o BIOS nunca configura isso.
 
