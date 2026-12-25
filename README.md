@@ -143,7 +143,36 @@ Para diagnosticar em outro jogo, compare `user` e `sys` por thread em `/proc/<pi
 - Jogos D3D12 (vkd3d-proton) e D3D11 (DXVK) também passam a usar a BAR grande. Se algum piorar, desligue só nele: `VKD3D_CONFIG=no_upload_hvv` (vkd3d-proton).
 - O PCIe é 2.0. Escritas da CPU na VRAM passam pelo barramento, então um jogo que *lê* dessa memória pode ficar mais lento. Na prática o ganho supera a perda.
 - No RDR2, **async compute no RADV/Polaris derrubou para 16–21 FPS**: deixe desligado.
-- Em outras placas AM3/AM3+ com FX e chipset da AMD deve funcionar igual, mas não foi testado. Se não der boot, remova o parâmetro na tela do GRUB (`e`).
+- Só foi testado nesta máquina (FX-6300 + M5A78L-M/USB3 + RX 580). Em outras placas com CPU família 15h deve funcionar igual, mas depende do BIOS e dos dispositivos da placa.
+
+#### Em quais processadores funciona
+
+**Só na AMD família 15h.** O kernel aplica esse ajuste apenas a estes modelos; nos outros, o parâmetro não cria a janela:
+
+| Processador | Funciona? |
+|---|---|
+| FX (Bulldozer e Piledriver) | Sim |
+| APUs Trinity e Richland | Sim |
+| APUs Kaveri, Carrizo e Stoney Ridge | Sim |
+| Phenom II e Athlon II (família 10h) | **Não** |
+| Ryzen | Não se aplica: use a opção "Resizable BAR" do BIOS |
+| Intel (qualquer um) | **Não** |
+
+"Sim" quer dizer que o kernel cobre o modelo, não que foi testado aqui. Para conferir o seu, a família tem que ser **21** (15h em decimal):
+
+```
+$ lscpu | grep -i "cpu family"
+CPU family:               21
+```
+
+A placa de vídeo também precisa aceitar BAR maior (`resource0_resize`, acima).
+
+#### Antes de usar
+
+- **É um hack.** A documentação do kernel chama a janela de "slightly risky", porque ela pode conflitar com dispositivos que o BIOS não declarou, e marca o kernel como *tainted*.
+- **Está em uso aqui só desde 23/12/2026.** Ainda não há histórico longo de estabilidade.
+- **Teste por um boot só:** na tela do GRUB, aperte `e`, acrescente `pci=big_root_window` no fim da linha `linux` e inicie com `Ctrl+X`. Se travar, basta reiniciar. Só depois grave em `/etc/default/grub`.
+- **O ganho depende do jogo.** O RDR2 dobrou porque estava sufocado nos 256 MB; outros podem não ganhar nada ou até piorar.
 
 ### Patch de driver (opcional)
 
