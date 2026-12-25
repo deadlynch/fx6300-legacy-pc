@@ -1,6 +1,6 @@
 # Resizable BAR on an AMD FX (no BIOS support needed)
 
-*[Versão em português](README.md#resizable-bar-num-fx-sem-suporte-no-bios)*
+*[Versão em português](README.pt-BR.md#resizable-bar-num-fx-sem-suporte-no-bios)*
 
 Resizable BAR working on a 2012 FX-6300 with an RX 580, on Linux, without a BIOS mod. It takes one kernel parameter:
 
@@ -98,4 +98,4 @@ With the small BAR, neither the CPU nor the GPU was maxed out. The CPU-visible V
 - If a D3D12 game gets worse, turn it off for that game only with `VKD3D_CONFIG=no_upload_hvv` (vkd3d-proton).
 - These boards are PCIe 2.0, so a game that *reads* from that memory may run slower.
 
-The rest of this repository (overclock, kernel, Mesa and system tweaks) is in the [README](README.md), in Portuguese.
+The rest of this repository (overclock, kernel, Mesa and system tweaks) is in the [README](README.md).

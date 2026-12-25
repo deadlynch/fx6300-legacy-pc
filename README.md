@@ -1,202 +1,160 @@
 # FX-6300 Legacy Gaming PC
 
-> 🇬🇧 **English:** [Resizable BAR on an AMD FX, no BIOS support needed](REBAR.en.md)
+*[Versão em português](README.pt-BR.md)*
 
-Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 2048SP + Void Linux**, com kernel compilado para Piledriver (`-march=bdver2`), Mesa recompilado, overclock validado e um sistema enxugado para não roubar ciclo do jogo.
+A 2012 AM3+ PC tuned for gaming on Linux in 2026: **AMD FX-6300 + RX 580 2048SP + Void Linux**, with a kernel built for Piledriver (`-march=bdver2`), a rebuilt Mesa, a validated overclock and a trimmed-down system that doesn't steal cycles from the game.
 
-É um projeto de hobby. Aqui ficam a configuração final e as configs de build para quem quiser montar algo parecido.
+This is a hobby project. It holds the final setup and the build configs, for anyone who wants to put together something similar.
 
-> ⚠️ Overclock, `mitigations=off` e o patch de driver citado abaixo têm risco. Esta é uma máquina de jogo com um único usuário. Não copie as configs para um servidor ou para uma máquina com dados sensíveis.
+> ⚠️ The overclock, `mitigations=off` and the driver patch mentioned below all carry risk. This is a single-user gaming machine. Don't copy these configs to a server or to a machine with sensitive data.
 
 ---
 
-## Sumário
+## Contents
 
 - [Hardware](#hardware)
-- [Resultados](#resultados)
-- [BIOS e overclock da CPU](#bios-e-overclock-da-cpu)
-- [Memória RAM](#memória-ram)
+- [Results](#results)
+- [BIOS and CPU overclock](#bios-and-cpu-overclock)
+- [RAM](#ram)
 - [GPU (RX 580)](#gpu-rx-580)
-  - [Resizable BAR num FX (sem suporte no BIOS)](#resizable-bar-num-fx-sem-suporte-no-bios)
+  - [Resizable BAR on an FX (no BIOS support)](#resizable-bar-on-an-fx-no-bios-support)
 - [Kernel (linux-tkg)](#kernel-linux-tkg)
-- [Mesa recompilado para bdver2](#mesa-recompilado-para-bdver2)
-- [Ajustes do sistema](#ajustes-do-sistema)
-- [Estrutura do repositório](#estrutura-do-repositório)
+- [Mesa rebuilt for bdver2](#mesa-rebuilt-for-bdver2)
+- [System tweaks](#system-tweaks)
+- [Repository layout](#repository-layout)
 
 ---
 
 ## Hardware
 
-| Componente | Modelo | Observação |
+| Component | Model | Notes |
 |---|---|---|
-| CPU | AMD FX-6300 (Piledriver, 3 módulos / 6 núcleos) | 4,2 GHz fixo (padrão 3,5 / turbo 4,1) |
-| Placa-mãe | ASUS M5A78L-M/USB3 (AMD 760G + SB710) | BIOS 2101, **fans extras no VRM** |
-| RAM | 24 GB DDR3 (4+8 / 4+8, dual channel simétrico) | DDR3-1600 9-9-9-24 2T |
-| GPU | Radeon RX 580 2048SP (Polaris 20 XL) | 8 GB GDDR5 Samsung, VRAM em 2000 MHz |
-| Armazenamento | 2× Kingston A400 240 GB | btrfs: dados RAID0, metadados RAID1, zstd:1 |
-| Rede | Realtek RTL8168f (r8169) | EEE desligado |
-| SO | Void Linux (glibc), runit, XFCE, LightDM | |
+| CPU | AMD FX-6300 (Piledriver, 3 modules / 6 cores) | Fixed 4.2 GHz (stock 3.5 / turbo 4.1) |
+| Motherboard | ASUS M5A78L-M/USB3 (AMD 760G + SB710) | BIOS 2101, **extra fans on the VRM** |
+| RAM | 24 GB DDR3 (4+8 / 4+8, symmetric dual channel) | DDR3-1600 9-9-9-24 2T |
+| GPU | Radeon RX 580 2048SP (Polaris 20 XL) | 8 GB Samsung GDDR5, VRAM at 2000 MHz |
+| Storage | 2× Kingston A400 240 GB | btrfs: RAID0 data, RAID1 metadata, zstd:1 |
+| Network | Realtek RTL8168f (r8169) | EEE off |
+| OS | Void Linux (glibc), runit, XFCE, LightDM | |
 | Kernel | 7.3.10-tkg-eevdf-llvm | clang + ThinLTO, `-march=bdver2`, 1000 Hz |
-| Mesa | 26.3.1 compilado localmente | `-O3 -march=bdver2` |
+| Mesa | 26.3.1, built locally | `-O3 -march=bdver2` |
 
-## Resultados
+## Results
 
-| Jogo | Config | Resultado |
+| Game | Settings | Result |
 |---|---|---|
-| Gears of War: Reloaded (Proton, D3D12) | 1080p, preset alto | 60 FPS |
-| Warhammer 40,000: Dawn of War IV (Proton, D3D11/DXVK) | 1080p, tudo em Médio | 60 FPS |
-| Silent Hill 2 Remake (Proton, DX12) | trava em 30 + Lossless Scaling Frame Gen (lsfg-vk) 2× | 60 na tela |
-| Red Dead Redemption 2 (Proton, Vulkan) | 1080p + FSR 2 Qualidade, iluminação/AO/sombras em Alto, texturas Ultra, async compute **off** | 58–60 FPS (era 27–32 antes do [Resizable BAR](#resizable-bar-num-fx-sem-suporte-no-bios)) |
+| Gears of War: Reloaded (Proton, D3D12) | 1080p, high preset | 60 FPS |
+| Warhammer 40,000: Dawn of War IV (Proton, D3D11/DXVK) | 1080p, everything on Medium | 60 FPS |
+| Silent Hill 2 Remake (Proton, DX12) | capped at 30 + Lossless Scaling Frame Gen (lsfg-vk) 2× | 60 on screen |
+| Red Dead Redemption 2 (Proton, Vulkan) | 1080p + FSR 2 Quality, lighting/AO/shadows on High, Ultra textures, async compute **off** | 58–60 FPS (was 27–32 before [Resizable BAR](#resizable-bar-on-an-fx-no-bios-support)) |
 
-Microbenchmarks da plataforma (4,2 GHz):
+Platform microbenchmarks (4.2 GHz):
 
-| Teste | Valor |
+| Test | Value |
 |---|---|
-| `7z b` (6 threads) | ~21.550 MIPS |
-| Latência L3 | ~21 ns |
-| Latência RAM | ~62–68 ns |
-| memcpy | ~6,2 GB/s |
-| Banda VRAM (OpenCL copy, 2000 MHz) | ~195 GB/s |
+| `7z b` (6 threads) | ~21,550 MIPS |
+| L3 latency | ~21 ns |
+| RAM latency | ~62–68 ns |
+| memcpy | ~6.2 GB/s |
+| VRAM bandwidth (OpenCL copy, 2000 MHz) | ~195 GB/s |
 
 ---
 
-## BIOS e overclock da CPU
+## BIOS and CPU overclock
 
-| Opção | Valor |
+| Option | Value |
 |---|---|
-| Multiplicador | 21× (4,2 GHz) |
-| CPU Over Voltage | **1,35 V** (nesta placa é a tensão **absoluta**, não um offset) |
+| Multiplier | 21× (4.2 GHz) |
+| CPU Over Voltage | **1.35 V** (on this board it is the **absolute** voltage, not an offset) |
 | Load-Line Calibration | Auto |
 | APM / Turbo Core | Off |
-| Cool'n'Quiet | On (ocioso cai para ~1,0 V mesmo com tensão fixa) |
+| Cool'n'Quiet | On (idle drops to ~1.0 V even with a fixed voltage) |
 | CPU-NB | 2000 MHz, VDDNB Auto |
 | HyperTransport | 2600 MHz |
 
-Em carga: Vcore 1,34–1,38 V, CPU ~47 °C, placa ~49 °C. Validado com carga em rajadas (7z, xz, openssl, spin com pausas) e horas de jogo.
+Under load: Vcore 1.34–1.38 V, CPU ~47 °C, board ~49 °C. Validated with bursty loads (7z, xz, openssl, spinning with pauses) and hours of gaming.
 
-- Use **Vcore manual**: nesta ASUS o Auto sobe a tensão bem além do necessário quando se passa do clock de fábrica.
-- `processor.max_cstate=1` no GRUB: com OC e tensão fixa, a CPU fica estável em repouso limitada a C1.
+- Use a **manual Vcore**: on this ASUS board, Auto raises the voltage far more than needed once you go past the stock clock.
+- `processor.max_cstate=1` in GRUB: with the overclock and a fixed voltage, the CPU is stable at idle when limited to C1.
 
 ---
 
-## Memória RAM
+## RAM
 
-**4+8 / 4+8 = 24 GB simétrico, DDR3-1600 9-9-9-24 2T, timings e tensão Auto.** Com 2 pentes por canal, 1600 é a spec do controlador do FX.
+**4+8 / 4+8 = 24 GB symmetric, DDR3-1600 9-9-9-24 2T, timings and voltage on Auto.** With 2 sticks per channel, 1600 is what the FX memory controller is rated for.
 
-Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a frequência real (o `dmidecode` mostra a do SPD), use os registradores do controlador (`setpci -s 00:18.x`):
+Always check "Total Memory" in the BIOS after any change. To see the real frequency (`dmidecode` shows the SPD one), use the controller's registers (`setpci -s 00:18.x`):
 
-| Registrador | Para quê |
+| Register | What it's for |
 |---|---|
-| `F1x10C` | DctCfgSel: escolhe DCT0/DCT1 (**sempre volte para 0**) |
+| `F1x10C` | DctCfgSel: selects DCT0/DCT1 (**always set it back to 0**) |
 | `F2x40–4C` | Chip select base: bit 0 = enable, bit 2 = TestFail |
 | `F2x94` | [4:0] MemClkFreq (`0x12` = 1600), bit 20 = 2T |
 | `F2x200` | Tras / Trp / Trcd / Tcl |
-| `F2x110` | Interleave entre canais |
-| `F5x160` | P-state do NB (clock real do NB) |
+| `F2x110` | Channel interleaving |
+| `F5x160` | NB P-state (the NB's real clock) |
 
 ---
 
 ## GPU (RX 580)
 
-| Parâmetro | Valor |
+| Setting | Value |
 |---|---|
-| Núcleo | 1284 MHz (padrão) |
-| VRAM | **2000 MHz** (padrão 1750) |
-| Power cap | **140 W** (padrão 120 W; o RDR2 batia no teto e o clock caía para ~1230 MHz) |
+| Core | 1284 MHz (stock) |
+| VRAM | **2000 MHz** (stock 1750) |
+| Power cap | **140 W** (stock 120 W; RDR2 was hitting the limit and the clock dropped to ~1230 MHz) |
 
-- `amdgpu.ppfeaturemask=0xffffffff` no GRUB libera o overdrive.
-- `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU de 128 para 512 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam os 128 GB padrão e fecham no carregamento.
-- O OC é aplicado no boot pelo serviço runit [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), que chama [`gpu/rx580-oc`](gpu/rx580-oc): um script com limites (`show | sclk | mclk | power | perf | reset`).
-- `MESA_SHADER_CACHE_MAX_SIZE=10G` para não recompilar shaders entre sessões.
+- `amdgpu.ppfeaturemask=0xffffffff` in GRUB unlocks overdrive.
+- `amdgpu.vm_size=512` raises the GPU's virtual address space from 128 to 512 GB. D3D12 games that use a lot of sparse resources through vkd3d-proton (e.g. Attack on Titan 3) run out of the default 128 GB and crash while loading.
+- The overclock is applied at boot by the runit service [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), which calls [`gpu/rx580-oc`](gpu/rx580-oc): a script with built-in limits (`show | sclk | mclk | power | perf | reset`).
+- `MESA_SHADER_CACHE_MAX_SIZE=10G` so shaders aren't recompiled between sessions.
 
-### Resizable BAR num FX (sem suporte no BIOS)
+### Resizable BAR on an FX (no BIOS support)
 
-*[English version](REBAR.en.md)*
-
-**É o ajuste de maior impacto deste repositório.** O BIOS da M5A78L-M não tem "Above 4G Decoding" nem "Resizable BAR", então a RX 580 só expõe **256 MB** da VRAM para a CPU. O controlador de memória do FX (família 15h, `1022:1601`) consegue rotear uma janela de 64 bits, mas o BIOS nunca configura isso.
-
-O kernel tem um ajuste específico para esses processadores (`pci_amd_enable_64bit_bar`, em `arch/x86/pci/fixup.c`) que programa essa janela direto nos registradores do controlador de memória. Ele vem desligado e é ativado por um parâmetro:
+**This is the single biggest win in this repository.** The M5A78L-M's BIOS has no "Above 4G Decoding" or "Resizable BAR" option, so the RX 580 only exposes **256 MB** of its VRAM to the CPU. One kernel parameter gets all 8 GB:
 
 ```
 pci=big_root_window
 ```
 
-Com a janela criada, o `amdgpu` vê que a placa aceita BAR maior e a redimensiona sozinho no boot:
+> **It only works on AMD Family 15h:** FX chips and the APUs of that era (Trinity, Richland, Kaveri, Carrizo, Stoney Ridge). Not on Phenom II, not on Intel. Ryzen uses the BIOS option instead. It is also a hack, so **read the warnings and test it for a single boot first: [full guide](REBAR.en.md)**.
 
-```
-$ cat /sys/bus/pci/devices/0000:01:00.0/resource0_resize
-0000000000003f00          # a placa aceita de 256 MB a 8 GB
-$ lspci -v -s 01:00.0 | grep prefetchable
-Memory at be00000000 (64-bit, prefetchable) [size=8G]
-$ cat /sys/class/drm/card0/device/mem_info_vis_vram_total
-8589934592
-```
+**What the problem looks like.** In Red Dead Redemption 2 (Vulkan), neither the CPU nor the GPU was anywhere near its limit, yet the game wouldn't go past 27–32 FPS. The CPU-visible VRAM was full (250 of 256 MB, in `mem_info_vis_vram_used`), and one game thread spent **72% of its time in the kernel** and 3% in the game itself. It was stuck in the command submission ioctl (`DRM_AMDGPU_CS`) while the kernel moved buffers in and out of the window. On an FX, that eats a whole core.
 
-**Como o problema aparece.** No Red Dead Redemption 2 (Vulkan), a CPU e a GPU ficavam as duas longe do limite, mas o jogo não passava de 27–32 FPS. A memória de VRAM visível pela CPU estava cheia (250 de 256 MB, em `mem_info_vis_vram_used`), e uma thread do jogo gastava **72% do tempo no kernel** e 3% no próprio jogo. Ela ficava presa no ioctl de envio de comandos (`DRM_AMDGPU_CS`), com o kernel remanejando buffers para dentro e para fora da janela. Num FX, isso consome um núcleo inteiro.
-
-| RDR2, mesma cena e mesma config | BAR 256 MB | BAR 8 GB |
+| RDR2, same scene and settings | 256 MB BAR | 8 GB BAR |
 |---|---|---|
 | FPS | 27–32 | **~58** |
-| Frametime | 18–133 ms | 11,6–23,4 ms |
-| GPU | 47–63% | 84–100% |
-| Tempo de kernel da thread de submissão | 72% | ~2% |
+| Frame time | 18–133 ms | 11.6–23.4 ms |
+| GPU usage | 47–63% | 84–100% |
+| Kernel time in the submission thread | 72% | ~2% |
 
-Para diagnosticar em outro jogo, compare `user` e `sys` por thread em `/proc/<pid>/task/*/stat`. Uma thread com muito `sys` e com `/proc/<pid>/task/<tid>/syscall` apontando para o ioctl `0xc0186444` é esse caso.
+To diagnose another game, compare `user` and `sys` time per thread in `/proc/<pid>/task/*/stat`. A thread with a lot of `sys` whose `/proc/<pid>/task/<tid>/syscall` points to ioctl `0xc0186444` is this case.
 
-**Notas:**
-- Jogos D3D12 (vkd3d-proton) e D3D11 (DXVK) também passam a usar a BAR grande. Se algum piorar, desligue só nele: `VKD3D_CONFIG=no_upload_hvv` (vkd3d-proton).
-- O PCIe é 2.0. Escritas da CPU na VRAM passam pelo barramento, então um jogo que *lê* dessa memória pode ficar mais lento. Na prática o ganho supera a perda.
-- No RDR2, **async compute no RADV/Polaris derrubou para 16–21 FPS**: deixe desligado.
-- Só foi testado nesta máquina (FX-6300 + M5A78L-M/USB3 + RX 580). Em outras placas com CPU família 15h deve funcionar igual, mas depende do BIOS e dos dispositivos da placa.
+**Notes:**
 
-#### Em quais processadores funciona
+- D3D12 (vkd3d-proton) and D3D11 (DXVK) games also start using the large BAR. If one gets worse, turn it off for that game only: `VKD3D_CONFIG=no_upload_hvv` (vkd3d-proton).
+- This is PCIe 2.0. CPU writes to VRAM go over the bus, so a game that *reads* from that memory may run slower. In practice the gain outweighs the loss.
+- In RDR2, **async compute on RADV/Polaris dropped it to 16–21 FPS**: leave it off.
 
-**Só na AMD família 15h.** O kernel aplica esse ajuste apenas a estes modelos; nos outros, o parâmetro não cria a janela:
+### Driver patch (optional)
 
-| Processador | Funciona? |
-|---|---|
-| FX (Bulldozer e Piledriver) | Sim |
-| APUs Trinity e Richland | Sim |
-| APUs Kaveri, Carrizo e Stoney Ridge | Sim |
-| Phenom II e Athlon II (família 10h) | **Não** |
-| Ryzen | Não se aplica: use a opção "Resizable BAR" do BIOS |
-| Intel (qualquer um) | **Não** |
-
-"Sim" quer dizer que o kernel cobre o modelo, não que foi testado aqui. Para conferir o seu, a família tem que ser **21** (15h em decimal):
-
-```
-$ lscpu | grep -i "cpu family"
-CPU family:               21
-```
-
-A placa de vídeo também precisa aceitar BAR maior (`resource0_resize`, acima).
-
-#### Antes de usar
-
-- **É um hack.** A documentação do kernel chama a janela de "slightly risky", porque ela pode conflitar com dispositivos que o BIOS não declarou, e marca o kernel como *tainted*.
-- **Está em uso aqui só desde 23/12/2026.** Ainda não há histórico longo de estabilidade.
-- **Teste por um boot só:** na tela do GRUB, aperte `e`, acrescente `pci=big_root_window` no fim da linha `linux` e inicie com `Ctrl+X`. Se travar, basta reiniciar. Só depois grave em `/etc/default/grub`.
-- **O ganho depende do jogo.** O RDR2 dobrou porque estava sufocado nos 256 MB; outros podem não ganhar nada ou até piorar.
-
-### Patch de driver (opcional)
-
-O kernel usa um patch próprio no amdgpu (`userptr` fast path), publicado em [deadlynch/phenom-kernel-patches](https://github.com/deadlynch/phenom-kernel-patches). Ele **enfraquece uma checagem de segurança**: leia as ressalvas antes de usar.
+The kernel uses a custom amdgpu patch (`userptr` fast path), published at [deadlynch/phenom-kernel-patches](https://github.com/deadlynch/phenom-kernel-patches). It **weakens a security check**: read the caveats before using it.
 
 ---
 
 ## Kernel (linux-tkg)
 
-Compilado com [linux-tkg](https://github.com/Frogging-Family/linux-tkg). Arquivos em [`kernel/`](kernel/):
+Built with [linux-tkg](https://github.com/Frogging-Family/linux-tkg). Files are in [`kernel/`](kernel/):
 
-| Arquivo | Conteúdo |
+| File | Contents |
 |---|---|
-| [`customization.cfg`](kernel/customization.cfg) | Config do tkg |
-| [`fx6300.myfrag`](kernel/fx6300.myfrag) | Só fornecedor AMD, sem Intel/pstate/SGX/TDX, acpi-cpufreq + CPB, k10temp/fam15h_power/it87, NTSYNC, qdiscs fq_codel/fq/cake, sem cmdline embutida |
-| [`extras.myfrag`](kernel/extras.myfrag) | Controles (Steam, genéricos, BT HID), tethering USB, binfmt_misc etc. |
+| [`customization.cfg`](kernel/customization.cfg) | tkg config |
+| [`fx6300.myfrag`](kernel/fx6300.myfrag) | AMD vendor only, no Intel/pstate/SGX/TDX, acpi-cpufreq + CPB, k10temp/fam15h_power/it87, NTSYNC, fq_codel/fq/cake qdiscs, no built-in cmdline |
+| [`extras.myfrag`](kernel/extras.myfrag) | Controllers (Steam, generic, BT HID), USB tethering, binfmt_misc, etc. |
 | [`dmem.myfrag`](kernel/dmem.myfrag) | `CONFIG_CGROUP_DMEM` |
-| [`fx6300-modprobed.db`](kernel/fx6300-modprobed.db) | 233 módulos: o kernel sai com ~300 módulos em vez de ~5.400 |
+| [`fx6300-modprobed.db`](kernel/fx6300-modprobed.db) | 233 modules: the kernel ends up with ~300 modules instead of ~5,400 |
 
-Principais escolhas do `customization.cfg`:
+Main choices in `customization.cfg`:
 
 ```sh
 _version="7.3-latest"
@@ -213,15 +171,15 @@ _modprobeddb="true"
 _NR_CPUS_value="8"
 _fsync_backport="true"
 _mglru="true"
-_user_patches="true"      # patch do amdgpu em linux73-tkg-userpatches/
+_user_patches="true"      # amdgpu patch in linux73-tkg-userpatches/
 _config_fragments="true"  # *.myfrag
 ```
 
-Build: ~43 min no próprio FX (6 threads).
+Build time: ~43 min on the FX itself (6 threads).
 
-### Instalando no Void
+### Installing on Void
 
-O `install.sh` do tkg (distro "Generic") não instala no Void, que não tem `installkernel`. Instalação manual:
+tkg's `install.sh` ("Generic" distro) doesn't install on Void, which has no `installkernel`. Manual install:
 
 ```sh
 K=7.3.10-tkg-eevdf-llvm
@@ -229,14 +187,14 @@ sudo make modules_install LLVM=1 INSTALL_MOD_STRIP=1
 sudo cp arch/x86/boot/bzImage /boot/vmlinuz-$K
 sudo cp System.map /boot/System.map-$K
 sudo cp .config /boot/config-$K
-cd /    # os hooks do Void usam caminho relativo: precisa estar na raiz
+cd /    # Void's hooks use relative paths: you must be at the root
 sudo /etc/kernel.d/post-install/20-initramfs linux $K
 sudo /etc/kernel.d/post-install/50-grub linux $K
 ```
 
-Com [`system/dracut/10-hostonly.conf`](system/dracut/10-hostonly.conf), o initramfs fica com ~98 módulos. Mantenha o kernel anterior no GRUB como fallback.
+With [`system/dracut/10-hostonly.conf`](system/dracut/10-hostonly.conf), the initramfs has ~98 modules. Keep the previous kernel in GRUB as a fallback.
 
-### Linha de comando
+### Command line
 
 [`system/grub-cmdline.txt`](system/grub-cmdline.txt):
 
@@ -247,75 +205,77 @@ processor.max_cstate=1 nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepa
 
 ---
 
-## Mesa recompilado para bdver2
+## Mesa rebuilt for bdver2
 
-Recompilado no [void-packages](https://github.com/void-linux/void-packages) com:
+Rebuilt in [void-packages](https://github.com/void-linux/void-packages) with:
 
 - `common/build-profiles/x86_64.sh`: `XBPS_TARGET_CFLAGS="-march=bdver2 -mtune=bdver2"`
 - `etc/conf`: `XBPS_CFLAGS="-O3 -pipe"`, `XBPS_MAKEJOBS=6`
-- Template atualizado para 26.3.1, sem `anti-lag` e `virtio`/venus
+- Template updated to 26.3.1, without `anti-lag` and `virtio`/venus
 
-Patch completo: [`mesa/void-packages-bdver2-mesa-26.3.1.patch`](mesa/void-packages-bdver2-mesa-26.3.1.patch).
+Full patch: [`mesa/void-packages-bdver2-mesa-26.3.1.patch`](mesa/void-packages-bdver2-mesa-26.3.1.patch).
 
-Depois de instalar, **segure os pacotes** (`xbps-pkgdb -m hold mesa ...`), senão o próximo `xbps-install -Su` volta para a versão genérica. Atualize a pilha gráfica inteira junta (mesa, mesa-vaapi, libgbm...) para manter o encode por hardware funcionando.
+After installing, **hold the packages** (`xbps-pkgdb -m hold mesa ...`), or the next `xbps-install -Su` will go back to the generic build. Update the whole graphics stack together (mesa, mesa-vaapi, libgbm...) to keep hardware encoding working.
 
 ---
 
-## Ajustes do sistema
+## System tweaks
 
-### CPU e escalonador
+### CPU and scheduler
 
-- **Governor `ondemand` agressivo** no dia a dia (up_threshold 63, sampling_down_factor 5): sobe de 1,4 a 4,2 GHz em ~5 ms.
-- **GameMode** troca para `performance` + GPU em `high` enquanto o jogo roda: [`system/gamemode.ini`](system/gamemode.ini). `pin_cores=no` / `park_cores=no` para não mexer na afinidade das threads. O usuário precisa estar no grupo `gamemode`.
-- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): aplica o governor depois que o `acpi_cpufreq` carrega.
+- **Aggressive `ondemand` governor** for everyday use (up_threshold 63, sampling_down_factor 5): goes from 1.4 to 4.2 GHz in ~5 ms.
+- **GameMode** switches to `performance` + GPU on `high` while a game runs: [`system/gamemode.ini`](system/gamemode.ini). `pin_cores=no` / `park_cores=no` so it leaves thread affinity alone. The user must be in the `gamemode` group.
+- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): applies the governor after `acpi_cpufreq` loads.
 - `kernel.sched_autogroup_enabled = 0`: [`90-gaming.conf`](system/sysctl.d/90-gaming.conf).
 
-### Interrupções longe do jogo
+### Interrupts away from the game
 
-[`system/runit/irq-affinity`](system/runit/irq-affinity/run) manda GPU, rede, SATA, áudio e USB para **CPU4-5** (módulo 3) e deixa os módulos 1-2 (CPU0-3) livres para o jogo. Não instale `irqbalance`: ele desfaz isso.
+[`system/runit/irq-affinity`](system/runit/irq-affinity/run) sends GPU, network, SATA, audio and USB interrupts to **CPU4-5** (module 3) and leaves modules 1-2 (CPU0-3) free for the game. Don't install `irqbalance`: it undoes this.
 
-### Memória e disco
+### Memory and disk
 
-- **zram 12 GB lz4** com prioridade 100: [`system/runit/zram`](system/runit/zram/run)
-- `vm.swappiness = 150` (com zram), `dirty_bytes` 1 GB / `dirty_background_bytes` 256 MB: [`95-fx6300.conf`](system/sysctl.d/95-fx6300.conf)
+- **12 GB lz4 zram** with priority 100: [`system/runit/zram`](system/runit/zram/run)
+- `vm.swappiness = 150` (with zram), `dirty_bytes` 1 GB / `dirty_background_bytes` 256 MB: [`95-fx6300.conf`](system/sysctl.d/95-fx6300.conf)
 - **THP `always`**
-- SSD em **mq-deadline**: [`60-ioschedulers.rules`](system/udev/60-ioschedulers.rules)
+- SSDs on **mq-deadline**: [`60-ioschedulers.rules`](system/udev/60-ioschedulers.rules)
 - btrfs `noatime,compress=zstd:1,ssd,discard=async,space_cache=v2`
 
-### Rede
+### Network
 
-- BBR + fq_codel: [`60-rede.conf`](system/sysctl.d/60-rede.conf). O fq_codel precisa estar no kernel (está no `fx6300.myfrag`).
-- **EEE desligado** na RTL8168f pela regra udev [`70-enp3s0-eee-off.rules`](system/udev/70-enp3s0-eee-off.rules) e pelo dispatcher do NetworkManager [`90-enp3s0-eee-off`](system/networkmanager/90-enp3s0-eee-off), porque o r8169 religa o EEE a cada link up.
+- BBR + fq_codel: [`60-rede.conf`](system/sysctl.d/60-rede.conf). fq_codel has to be in the kernel (it is in `fx6300.myfrag`).
+- **EEE off** on the RTL8168f, through the udev rule [`70-enp3s0-eee-off.rules`](system/udev/70-enp3s0-eee-off.rules) and the NetworkManager dispatcher [`90-enp3s0-eee-off`](system/networkmanager/90-enp3s0-eee-off), because r8169 turns EEE back on at every link up.
 
-### Diversos
+### Miscellaneous
 
-- Monitor que não anuncia 1080p no EDID → modeline em [`system/xorg/10-monitor.conf`](system/xorg/10-monitor.conf) (vale para LightDM e sessão).
-- Sem ferramentas de tuning automático rodando em segundo plano (CoreCtrl e similares): o GameMode cuida de CPU e GPU durante o jogo.
+- Monitor that doesn't advertise 1080p in its EDID → modeline in [`system/xorg/10-monitor.conf`](system/xorg/10-monitor.conf) (applies to LightDM and the session).
+- No automatic tuning tools running in the background (CoreCtrl and the like): GameMode handles the CPU and GPU while a game runs.
 
 ---
 
-## Estrutura do repositório
+## Repository layout
 
 ```
+REBAR.en.md                  Resizable BAR guide
+README.pt-BR.md              this README in Portuguese
 kernel/
-  customization.cfg          config do linux-tkg
-  fx6300.myfrag              fragmento de config: AMD-only, sensores, qdiscs
-  extras.myfrag              controles, tethering, diversos
-  dmem.myfrag                cgroup dmem
-  fx6300-modprobed.db        lista de módulos (modprobed-db)
+  customization.cfg          linux-tkg config
+  fx6300.myfrag              config fragment: AMD only, sensors, qdiscs
+  extras.myfrag              controllers, tethering, miscellaneous
+  dmem.myfrag                dmem cgroup
+  fx6300-modprobed.db        module list (modprobed-db)
 mesa/
   void-packages-bdver2-mesa-26.3.1.patch
 gpu/
-  rx580-oc                   OC da RX 580 via sysfs, com limites
+  rx580-oc                   RX 580 overclock through sysfs, with limits
 system/
   grub-cmdline.txt
   gamemode.ini               ~/.config/gamemode.ini
   sysctl.d/                  /etc/sysctl.d/
   udev/                      /etc/udev/rules.d/
-  runit/                     /etc/sv/<serviço>/run (ln -s /etc/sv/<serviço> /var/service/)
+  runit/                     /etc/sv/<service>/run (ln -s /etc/sv/<service> /var/service/)
   dracut/                    /etc/dracut.conf.d/
   networkmanager/            /etc/NetworkManager/dispatcher.d/
   xorg/                      /etc/X11/xorg.conf.d/
 ```
 
-Nomes de interface (`enp3s0`), `card0` e limites do `rx580-oc` são **desta** máquina: ajuste para a sua antes de usar.
+Comments inside some scripts and configs are in Portuguese. Interface names (`enp3s0`), `card0` and the `rx580-oc` limits are for **this** machine: adjust them to yours before using anything.
