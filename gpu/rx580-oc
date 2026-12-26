@@ -2,7 +2,12 @@
 # rx580-oc: OC limitado da RX 580 via sysfs (volta ao padrão no reboot)
 # uso: rx580-oc show | sclk <MHz> [mV] | mclk <MHz> | power <W> | perf <auto|high> | reset
 set -eu
-D=/sys/class/drm/card0/device
+# procura a RX 580 2048SP (1002:6fdf); o número da placa muda de um PC para outro
+D=
+for d in /sys/class/drm/card[0-9]*/device; do
+  [ -f "$d/pp_od_clk_voltage" ] && [ "$(cat "$d/device")" = 0x6fdf ] && D=$d && break
+done
+[ -n "$D" ] || { echo "RX 580 2048SP não encontrada (ou falta amdgpu.ppfeaturemask=0xffffffff)" >&2; exit 1; }
 OD=$D/pp_od_clk_voltage
 H=$(ls -d $D/hwmon/hwmon* | head -1)
 num() { case "$1" in ''|*[!0-9]*) echo "valor inválido: $1" >&2; exit 2;; esac; }

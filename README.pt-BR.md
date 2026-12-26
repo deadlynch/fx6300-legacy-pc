@@ -10,8 +10,49 @@ Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 20
 
 ---
 
+## Comece por aqui (FX-6300 a FX-8350, Void Linux)
+
+O [`fx-tune.sh`](fx-tune.sh) detecta seu hardware, explica cada etapa em linguagem simples e pergunta antes de mudar qualquer coisa. Não precisa entender muito de Linux.
+
+```sh
+sudo xbps-install -S git
+git clone https://github.com/deadlynch/fx6300-legacy-pc
+cd fx6300-legacy-pc
+bash fx-tune.sh
+```
+
+| | O que faz |
+|---|---|
+| **Etapa 0: preparar o Void** | Atualiza o sistema, ativa os repositórios `nonfree` e `multilib` (32 bits), instala o driver AMD, Vulkan (64 e 32 bits) e Steam |
+| **Recomendado** | Ajustes de memória, disco e rede, GameMode, interrupções, correção para alguns jogos D3D12 (só Polaris) e [Resizable BAR](#resizable-bar-num-fx-sem-suporte-no-bios) |
+| **Programas extras, opcional** | Lutris + Wine, MangoHud, Protontricks, Gamescope e OBS Studio, uma pergunta para cada |
+| **Avançado, opcional** | Overclock da RX 580 2048SP em 3 níveis, `mitigations=off` |
+| **Não automatizado** | Overclock da CPU (é feito no BIOS, e cada chip e placa é diferente), compilação do kernel e do Mesa |
+
+- **Acabou de instalar?** Use a imagem **XFCE glibc** do Void. O script para depois da etapa 0 e pede para reiniciar; abra de novo para continuar. O desfazer não remove os programas instalados na etapa 0.
+- **O Resizable BAR é testado antes**, por uma entrada separada no menu de boot. Seu boot normal só muda depois que você confirmar que funcionou.
+- **O overclock da GPU** vale primeiro só até desligar o PC. Fica permanente quando você volta e confirma que ficou estável.
+- `bash fx-tune.sh --check` só mostra o diagnóstico, `--dry-run` mostra o que mudaria e `--undo` desfaz tudo o que o script fez.
+- Só o Void Linux é suportado. Em outra distro, use os arquivos daqui como referência.
+
+### Qual é o seu FX?
+
+| CPU | `-march` | Interrupções em |
+|---|---|---|
+| FX-6300, 6350 | `bdver2` | CPU4-5 |
+| FX-8300, 8320, 8350, 8370 | `bdver2` | CPU6-7 |
+| FX-4300, 4350 | `bdver2` | não compensa com 4 núcleos |
+| FX-4100, 6100, 8120, 8150 (Bulldozer) | **`bdver1`** | dois últimos núcleos |
+
+**Só o FX-6300 foi testado.** Os demais são compatíveis pela arquitetura. Um kernel ou Mesa compilado com `bdver2` pode travar ou nem iniciar num Bulldozer.
+
+**Se você tem um FX-8350:** ele é um chip de 125 W (o 6300 é de 95 W). Em placas de entrada como esta, o VRM esquenta bem mais, então não copie o overclock nem o 1,35 V abaixo.
+
+---
+
 ## Sumário
 
+- [Comece por aqui](#comece-por-aqui-fx-6300-a-fx-8350-void-linux)
 - [Hardware](#hardware)
 - [Resultados](#resultados)
 - [BIOS e overclock da CPU](#bios-e-overclock-da-cpu)
@@ -105,7 +146,7 @@ Confira sempre o "Total Memory" na BIOS depois de qualquer mudança. Para ver a 
 | Power cap | **140 W** (padrão 120 W; o RDR2 batia no teto e o clock caía para ~1230 MHz) |
 
 - `amdgpu.ppfeaturemask=0xffffffff` no GRUB libera o overdrive.
-- `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU de 128 para 512 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam os 128 GB padrão e fecham no carregamento.
+- `amdgpu.vm_size=512` aumenta o espaço de endereços virtuais da GPU para 512 GB. O padrão do driver é 3× a sua RAM, arredondado para a potência de dois acima: 128 GB aqui, com 24 GB de RAM, e 64 GB com 16 GB. Jogos D3D12 que usam muitos recursos *sparse* via vkd3d-proton (ex.: Attack on Titan 3) esgotam esse espaço e fecham no carregamento. **Só para Polaris:** placas mais novas já têm um padrão bem maior.
 - O OC é aplicado no boot pelo serviço runit [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), que chama [`gpu/rx580-oc`](gpu/rx580-oc): um script com limites (`show | sclk | mclk | power | perf | reset`).
 - `MESA_SHADER_CACHE_MAX_SIZE=10G` para não recompilar shaders entre sessões.
 
@@ -196,6 +237,8 @@ Compilado com [linux-tkg](https://github.com/Frogging-Family/linux-tkg). Arquivo
 | [`dmem.myfrag`](kernel/dmem.myfrag) | `CONFIG_CGROUP_DMEM` |
 | [`fx6300-modprobed.db`](kernel/fx6300-modprobed.db) | 233 módulos: o kernel sai com ~300 módulos em vez de ~5.400 |
 
+> ⚠️ **Não compile com esta lista de módulos em outro PC.** Ela só tem os drivers desta máquina: na sua, pode faltar rede, som ou até o disco. Gere a sua com o [modprobed-db](https://github.com/graysky2/modprobed-db) ou use `_modprobeddb="false"`. Mantenha sempre o kernel padrão do Void instalado como reserva.
+
 Principais escolhas do `customization.cfg`:
 
 ```sh
@@ -216,6 +259,8 @@ _mglru="true"
 _user_patches="true"      # patch do amdgpu em linux73-tkg-userpatches/
 _config_fragments="true"  # *.myfrag
 ```
+
+O linux-tkg também muda alguns padrões que você não terá num kernel comum: `vm.vfs_cache_pressure=50`, `vm.page-cluster=0` e um `vm.max_map_count` bem alto. O `fx-tune.sh` aplica os dois primeiros e sobe o `max_map_count` para 1048576.
 
 Build: ~43 min no próprio FX (6 threads).
 
@@ -245,6 +290,16 @@ amdgpu.ppfeaturemask=0xffffffff amdgpu.vm_size=512 pci=big_root_window mitigatio
 processor.max_cstate=1 nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepage=always ahci.mobile_lpm_policy=1
 ```
 
+| Parâmetro | Motivo |
+|---|---|
+| `mitigations=off` | desliga as proteções contra falhas da CPU. Mais rápido em algumas tarefas, **menos seguro**: não use num PC de banco ou trabalho |
+| `nowatchdog nmi_watchdog=0` | desliga os detectores de travamento do kernel |
+| `tsc=reliable` | confia no relógio da CPU sem conferir. Só use se o `current_clocksource` já for `tsc` |
+| `transparent_hugepage=always` | usa páginas grandes de memória sempre que possível |
+| `ahci.mobile_lpm_policy=1` | mantém o link SATA em potência máxima |
+
+Os outros estão explicados nas seções de [CPU](#bios-e-overclock-da-cpu) e [GPU](#gpu-rx-580).
+
 ---
 
 ## Mesa recompilado para bdver2
@@ -259,6 +314,8 @@ Patch completo: [`mesa/void-packages-bdver2-mesa-26.3.1.patch`](mesa/void-packag
 
 Depois de instalar, **segure os pacotes** (`xbps-pkgdb -m hold mesa ...`), senão o próximo `xbps-install -Su` volta para a versão genérica. Atualize a pilha gráfica inteira junta (mesa, mesa-vaapi, libgbm...) para manter o encode por hardware funcionando.
 
+Só os pacotes de 64 bits foram recompilados. Os de 32 bits são os genéricos do Void (26.2.7), então jogos de 32 bits não usam este Mesa.
+
 ---
 
 ## Ajustes do sistema
@@ -267,7 +324,7 @@ Depois de instalar, **segure os pacotes** (`xbps-pkgdb -m hold mesa ...`), senã
 
 - **Governor `ondemand` agressivo** no dia a dia (up_threshold 63, sampling_down_factor 5): sobe de 1,4 a 4,2 GHz em ~5 ms.
 - **GameMode** troca para `performance` + GPU em `high` enquanto o jogo roda: [`system/gamemode.ini`](system/gamemode.ini). `pin_cores=no` / `park_cores=no` para não mexer na afinidade das threads. O usuário precisa estar no grupo `gamemode`.
-- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): aplica o governor depois que o `acpi_cpufreq` carrega.
+- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): aplica o governor depois que o `acpi_cpufreq` carrega. Ele também **desliga o C1 enquanto roda um processo `totk*` ou `savagewind*`**: os núcleos ociosos ficam girando em 100%, o que reduz a latência, mas esquenta a CPU e o VRM. Remova essa parte se não quiser. O `fx-tune.sh` não instala este serviço.
 - `kernel.sched_autogroup_enabled = 0`: [`90-gaming.conf`](system/sysctl.d/90-gaming.conf).
 
 ### Interrupções longe do jogo
@@ -297,6 +354,9 @@ Depois de instalar, **segure os pacotes** (`xbps-pkgdb -m hold mesa ...`), senã
 ## Estrutura do repositório
 
 ```
+fx-tune.sh                   configuração interativa para o Void Linux
+tests/                       testam o script num sistema falso, sem tocar no PC
+REBAR.en.md                  guia do Resizable BAR em inglês
 kernel/
   customization.cfg          config do linux-tkg
   fx6300.myfrag              fragmento de config: AMD-only, sensores, qdiscs
@@ -318,4 +378,6 @@ system/
   xorg/                      /etc/X11/xorg.conf.d/
 ```
 
-Nomes de interface (`enp3s0`), `card0` e limites do `rx580-oc` são **desta** máquina: ajuste para a sua antes de usar.
+O fragmento do cgroup `dmem` existe por causa do `dmemcg-booster`, uma ferramenta local que não faz parte deste repositório.
+
+Nomes de interface (`enp3s0`) e limites do `rx580-oc` são **desta** máquina: ajuste para a sua antes de usar.

@@ -10,8 +10,49 @@ This is a hobby project. It holds the final setup and the build configs, for any
 
 ---
 
+## Start here (FX-6300 to FX-8350, Void Linux)
+
+[`fx-tune.sh`](fx-tune.sh) detects your hardware, explains each step in plain words and asks before changing anything. You don't need to know Linux well.
+
+```sh
+sudo xbps-install -S git
+git clone https://github.com/deadlynch/fx6300-legacy-pc
+cd fx6300-legacy-pc
+bash fx-tune.sh
+```
+
+| | What it does |
+|---|---|
+| **Step 0: prepare Void** | Updates the system, enables the `nonfree` and `multilib` (32-bit) repositories, installs the AMD driver, Vulkan (64 and 32-bit) and Steam |
+| **Recommended** | Memory/disk/network tweaks, GameMode, interrupts, a fix for some D3D12 games (Polaris only) and [Resizable BAR](#resizable-bar-on-an-fx-no-bios-support) |
+| **Extra programs, optional** | Lutris + Wine, MangoHud, Protontricks, Gamescope and OBS Studio, one yes/no question each |
+| **Advanced, optional** | RX 580 2048SP overclock in 3 levels, `mitigations=off` |
+| **Not automated** | CPU overclock (it's done in the BIOS, and every chip and board is different), kernel and Mesa builds |
+
+- **Fresh install?** Use Void's **XFCE glibc** image. The script stops after step 0 and asks for a reboot; open it again to continue. Undo doesn't remove the programs installed in step 0.
+- **Resizable BAR is tested first** through a separate entry in the boot menu. Your normal boot only changes after you confirm it worked.
+- **The GPU overclock** is first applied only until power off. It becomes permanent when you come back and confirm it was stable.
+- `bash fx-tune.sh --check` only shows the diagnosis, `--dry-run` shows what would change, `--undo` reverts everything the script did.
+- Only Void Linux is supported. On another distribution, use the files here as a reference.
+
+### Which FX do you have?
+
+| CPU | `-march` | Interrupts on |
+|---|---|---|
+| FX-6300, 6350 | `bdver2` | CPU4-5 |
+| FX-8300, 8320, 8350, 8370 | `bdver2` | CPU6-7 |
+| FX-4300, 4350 | `bdver2` | not worth it with 4 cores |
+| FX-4100, 6100, 8120, 8150 (Bulldozer) | **`bdver1`** | last two cores |
+
+**Only the FX-6300 was tested.** The others follow from the architecture. A kernel or Mesa built with `bdver2` can crash or not boot at all on a Bulldozer.
+
+**FX-8350 owners:** it is a 125 W chip (the 6300 is 95 W). On entry-level boards like this one the VRM gets much hotter, so don't copy the overclock or the 1.35 V below.
+
+---
+
 ## Contents
 
+- [Start here](#start-here-fx-6300-to-fx-8350-void-linux)
 - [Hardware](#hardware)
 - [Results](#results)
 - [BIOS and CPU overclock](#bios-and-cpu-overclock)
@@ -105,7 +146,7 @@ Always check "Total Memory" in the BIOS after any change. To see the real freque
 | Power cap | **140 W** (stock 120 W; RDR2 was hitting the limit and the clock dropped to ~1230 MHz) |
 
 - `amdgpu.ppfeaturemask=0xffffffff` in GRUB unlocks overdrive.
-- `amdgpu.vm_size=512` raises the GPU's virtual address space from 128 to 512 GB. D3D12 games that use a lot of sparse resources through vkd3d-proton (e.g. Attack on Titan 3) run out of the default 128 GB and crash while loading.
+- `amdgpu.vm_size=512` raises the GPU's virtual address space to 512 GB. The driver's default is 3× your RAM, rounded up to a power of two: 128 GB here with 24 GB of RAM, 64 GB with 16 GB. D3D12 games that use a lot of sparse resources through vkd3d-proton (e.g. Attack on Titan 3) run out of it and crash while loading. **Polaris only:** newer cards already default to far more.
 - The overclock is applied at boot by the runit service [`system/runit/rx580-oc/run`](system/runit/rx580-oc/run), which calls [`gpu/rx580-oc`](gpu/rx580-oc): a script with built-in limits (`show | sclk | mclk | power | perf | reset`).
 - `MESA_SHADER_CACHE_MAX_SIZE=10G` so shaders aren't recompiled between sessions.
 
@@ -154,6 +195,8 @@ Built with [linux-tkg](https://github.com/Frogging-Family/linux-tkg). Files are 
 | [`dmem.myfrag`](kernel/dmem.myfrag) | `CONFIG_CGROUP_DMEM` |
 | [`fx6300-modprobed.db`](kernel/fx6300-modprobed.db) | 233 modules: the kernel ends up with ~300 modules instead of ~5,400 |
 
+> ⚠️ **Don't build with this module list on another PC.** It only has the drivers of this machine: on yours, network, sound or even the disk may be missing. Generate your own with [modprobed-db](https://github.com/graysky2/modprobed-db), or set `_modprobeddb="false"`. Always keep Void's stock kernel installed as a fallback.
+
 Main choices in `customization.cfg`:
 
 ```sh
@@ -174,6 +217,8 @@ _mglru="true"
 _user_patches="true"      # amdgpu patch in linux73-tkg-userpatches/
 _config_fragments="true"  # *.myfrag
 ```
+
+linux-tkg also changes some kernel defaults that you won't get on a stock kernel: `vm.vfs_cache_pressure=50`, `vm.page-cluster=0` and a very high `vm.max_map_count`. `fx-tune.sh` sets the first two, and raises `max_map_count` to 1048576.
 
 Build time: ~43 min on the FX itself (6 threads).
 
@@ -203,6 +248,16 @@ amdgpu.ppfeaturemask=0xffffffff amdgpu.vm_size=512 pci=big_root_window mitigatio
 processor.max_cstate=1 nowatchdog nmi_watchdog=0 tsc=reliable transparent_hugepage=always ahci.mobile_lpm_policy=1
 ```
 
+| Parameter | Why |
+|---|---|
+| `mitigations=off` | turns off the CPU vulnerability protections. Faster at some tasks, **less safe**: not for a PC used for banking or work |
+| `nowatchdog nmi_watchdog=0` | turns off the kernel's hang detectors |
+| `tsc=reliable` | trusts the CPU's clock without checking it. Only use it if `current_clocksource` is already `tsc` |
+| `transparent_hugepage=always` | uses large memory pages whenever possible |
+| `ahci.mobile_lpm_policy=1` | keeps the SATA link at full power |
+
+The others are explained in the [CPU](#bios-and-cpu-overclock) and [GPU](#gpu-rx-580) sections.
+
 ---
 
 ## Mesa rebuilt for bdver2
@@ -217,6 +272,8 @@ Full patch: [`mesa/void-packages-bdver2-mesa-26.3.1.patch`](mesa/void-packages-b
 
 After installing, **hold the packages** (`xbps-pkgdb -m hold mesa ...`), or the next `xbps-install -Su` will go back to the generic build. Update the whole graphics stack together (mesa, mesa-vaapi, libgbm...) to keep hardware encoding working.
 
+Only the 64-bit packages were rebuilt. The 32-bit ones are Void's generic build (26.2.7), so 32-bit games don't use this Mesa.
+
 ---
 
 ## System tweaks
@@ -225,7 +282,7 @@ After installing, **hold the packages** (`xbps-pkgdb -m hold mesa ...`), or the 
 
 - **Aggressive `ondemand` governor** for everyday use (up_threshold 63, sampling_down_factor 5): goes from 1.4 to 4.2 GHz in ~5 ms.
 - **GameMode** switches to `performance` + GPU on `high` while a game runs: [`system/gamemode.ini`](system/gamemode.ini). `pin_cores=no` / `park_cores=no` so it leaves thread affinity alone. The user must be in the `gamemode` group.
-- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): applies the governor after `acpi_cpufreq` loads.
+- [`system/runit/cpu-governor`](system/runit/cpu-governor/run): applies the governor after `acpi_cpufreq` loads. It also **turns C1 off while a process named `totk*` or `savagewind*` runs**: idle cores then spin at 100%, which lowers wake-up latency but heats the CPU and VRM. Remove that part if you don't want it. `fx-tune.sh` doesn't install this service.
 - `kernel.sched_autogroup_enabled = 0`: [`90-gaming.conf`](system/sysctl.d/90-gaming.conf).
 
 ### Interrupts away from the game
@@ -255,6 +312,8 @@ After installing, **hold the packages** (`xbps-pkgdb -m hold mesa ...`), or the 
 ## Repository layout
 
 ```
+fx-tune.sh                   interactive setup for Void Linux
+tests/                       tests it on a fake system, without touching the PC
 REBAR.en.md                  Resizable BAR guide
 README.pt-BR.md              this README in Portuguese
 kernel/
@@ -278,4 +337,6 @@ system/
   xorg/                      /etc/X11/xorg.conf.d/
 ```
 
-Comments inside some scripts and configs are in Portuguese. Interface names (`enp3s0`), `card0` and the `rx580-oc` limits are for **this** machine: adjust them to yours before using anything.
+The `dmem` cgroup fragment is there for `dmemcg-booster`, a local tool that isn't part of this repository.
+
+Comments inside some scripts and configs are in Portuguese. Interface names (`enp3s0`) and the `rx580-oc` limits are for **this** machine: adjust them to yours before using anything.
