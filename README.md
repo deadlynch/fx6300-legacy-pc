@@ -128,6 +128,12 @@ The FX kernel uses instructions that only exist from Piledriver on, such as the 
 
 That's not the goal. The Resizable BAR trick only exists on AMD processors from the FX family. On a Ryzen, just turn the option on in the BIOS.
 
+### Will there be versions for other platforms, such as Intel and Ryzen?
+
+Maybe. It depends on the results with FX chips and on how far the project grows. There is no date and no promise: the focus now is making the FX version work well.
+
+Each platform would need its own kernel, tweaks and testing on real PCs. If you'd like a version for yours, [tell us what PC you have](https://github.com/deadlynch/fx6300-legacy-pc/issues) and whether you can help test.
+
 ### Why turn off the processor's protections?
 
 Protections against flaws such as Spectre cost performance, and that hurts more on an old processor. Turning them off is a trade: more speed, less security. That's why the image is for gaming only. **Safe mode** keeps the protections on.

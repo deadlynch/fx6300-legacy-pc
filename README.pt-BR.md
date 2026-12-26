@@ -128,6 +128,12 @@ O kernel para FX usa instruções que só existem a partir do Piledriver, como n
 
 Não é o objetivo. O truque do Resizable BAR só existe nos processadores AMD da família dos FX. Em um Ryzen, basta ligar a opção no BIOS.
 
+### Vai ter versão para outras plataformas, como Intel e Ryzen?
+
+Talvez. Depende dos resultados com os FX e da proporção que o projeto tomar. Não há data nem promessa: o foco agora é fazer a versão para FX funcionar bem.
+
+Cada plataforma precisaria de kernel, ajustes e testes próprios, em PCs reais. Se você quer uma versão para o seu, [conte qual é o seu PC](https://github.com/deadlynch/fx6300-legacy-pc/issues) e se pode ajudar a testar.
+
 ### Por que desligar as proteções do processador?
 
 As proteções contra falhas como a Spectre custam desempenho, e isso pesa mais em um processador antigo. Desligá-las é uma troca: mais velocidade, menos segurança. Por isso a imagem é só para jogos. O **Modo seguro** mantém as proteções ligadas.
