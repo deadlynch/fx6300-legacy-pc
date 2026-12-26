@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DMEMCG X11 Focus Agent
+Comment=Dynamic VRAM priority management
+Exec=/usr/local/bin/dmemcg-x11-agent
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

@@ -221,6 +221,51 @@ A placa de vídeo também precisa aceitar BAR maior (`resource0_resize`, acima).
 - **Teste por um boot só:** na tela do GRUB, aperte `e`, acrescente `pci=big_root_window` no fim da linha `linux` e inicie com `Ctrl+X`. Se travar, basta reiniciar. Só depois grave em `/etc/default/grub`.
 - **O ganho depende do jogo.** O RDR2 dobrou porque estava sufocado nos 256 MB; outros podem não ganhar nada ou até piorar.
 
+### Prioridade de VRAM para o jogo (cgroup dmem, opcional)
+
+Quando a VRAM enche, o driver precisa mandar algo para a RAM, e pode escolher justamente os dados do jogo, o que causa engasgos. O cgroup `dmem` do kernel permite que o programa em foco mantenha a VRAM dele. **Só faz diferença com a VRAM cheia**; com folga, o FPS não muda. Não medi o ganho neste PC.
+
+| Peça | O que faz |
+|---|---|
+| [`kernel/dmem.myfrag`](kernel/dmem.myfrag) | `CONFIG_CGROUP_DMEM=y`. **Os kernels padrão do Void (6.18 e 7.3) vêm com isso desligado**, então precisa de um kernel próprio. Para conferir o seu: `ls /sys/fs/cgroup/dmem.capacity` |
+| [dmemcg-booster](https://github.com/Nitrux/dmemcg-booster) (fork da Nitrux do [original da Valve](https://gitlab.steamos.cloud/holo/dmemcg-booster), MIT) | serviço que protege a VRAM do programa em foco. Não está incluído aqui: compile do código-fonte |
+| [`vram/dmemcg-x11-agent`](vram/dmemcg-x11-agent) | avisa ao serviço qual janela está em foco, uma vez por segundo. **Só em X11** |
+
+```sh
+# 1. compila o serviço (mesma versão usada aqui)
+sudo xbps-install -S git cargo pkg-config dbus-devel xdotool
+git clone https://github.com/Nitrux/dmemcg-booster
+cd dmemcg-booster
+git checkout c27232059474d895743d60b32e78187f136ef2de
+cargo build --release --locked
+sudo install -m 755 target/release/dmemcg-booster /usr/local/bin/
+
+# 2. instala o agente, a configuração e o serviço (supõe as duas pastas lado a lado)
+cd ../fx6300-legacy-pc/vram
+sudo install -m 755 dmemcg-x11-agent /usr/local/bin/
+sudo install -D -m 644 00-global.conf /etc/dmemcg-booster/00-global.conf
+sudo install -D -m 755 runit/dmemcg-booster/run /etc/sv/dmemcg-booster/run
+sudo ln -s /etc/sv/dmemcg-booster /var/service/
+install -D -m 644 dmemcg-x11-agent.desktop ~/.config/autostart/dmemcg-x11-agent.desktop
+```
+
+Saia da sessão e entre de novo. Com um jogo em foco, isto deve mostrar sua placa e um número acima de 0:
+
+```sh
+grep -H . /sys/fs/cgroup/dmemcg-booster.focused/dmem.low
+```
+
+Para desfazer:
+
+```sh
+sudo rm /var/service/dmemcg-booster
+rm ~/.config/autostart/dmemcg-x11-agent.desktop
+```
+
+- A prioridade vai para o que estiver em foco, inclusive o navegador. Para limitar a alguns programas, veja a [wiki da Nitrux](https://github.com/Nitrux/dmemcg-booster/wiki).
+- Há relatos de engasgos **causados** pelo dmemcg-booster. Se os seus jogos piorarem, desfaça.
+- O `fx-tune.sh` não instala isto, porque não teria efeito no kernel padrão.
+
 ### Patch de driver (opcional)
 
 O kernel usa um patch próprio no amdgpu (`userptr` fast path), publicado em [deadlynch/phenom-kernel-patches](https://github.com/deadlynch/phenom-kernel-patches). Ele **enfraquece uma checagem de segurança**: leia as ressalvas antes de usar.
@@ -363,10 +408,11 @@ kernel/
   customization.cfg          config do linux-tkg
   fx6300.myfrag              fragmento de config: AMD-only, sensores, qdiscs
   extras.myfrag              controles, tethering, diversos
-  dmem.myfrag                cgroup dmem
+  dmem.myfrag                cgroup dmem (prioridade de VRAM)
   fx6300-modprobed.db        lista de módulos (modprobed-db)
 mesa/
   void-packages-bdver2-mesa-26.3.1.patch
+vram/                        agente de foco e serviço para o dmemcg-booster
 gpu/
   rx580-oc                   OC da RX 580 via sysfs, com limites
 system/
@@ -379,7 +425,5 @@ system/
   networkmanager/            /etc/NetworkManager/dispatcher.d/
   xorg/                      /etc/X11/xorg.conf.d/
 ```
-
-O fragmento do cgroup `dmem` existe por causa do `dmemcg-booster`, uma ferramenta local que não faz parte deste repositório.
 
 Nomes de interface (`enp3s0`) e limites do `rx580-oc` são **desta** máquina: ajuste para a sua antes de usar.

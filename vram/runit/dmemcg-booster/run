@@ -1,0 +1,16 @@
+#!/bin/sh
+# Protects the VRAM of the focused program (needs CONFIG_CGROUP_DMEM).
+# The agent runs as your user: if `id -u` isn't 1000, write FOCUS_UID=<number> in ./conf
+exec 2>&1
+[ -r ./conf ] && . ./conf
+[ -e /sys/fs/cgroup/dmem.capacity ] || { echo "kernel without dmem cgroup"; exec pause; }
+mkdir -p /run/dmemcg-booster
+exec /usr/local/bin/dmemcg-booster \
+    --mode daemon \
+    --poll-only \
+    --poll-interval-ms 1000 \
+    --socket-path /run/dmemcg-booster/focus.sock \
+    --socket-owner-uid "${FOCUS_UID:-1000}" \
+    --socket-mode-octal 0600 \
+    --dedicated-cgroup dmemcg-booster.focused \
+    --filter-config /etc/dmemcg-booster

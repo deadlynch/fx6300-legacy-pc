@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+import os
+import socket
+import subprocess
+import time
+
+SOCKET = "/run/dmemcg-booster/focus.sock"
+
+def xdo(*args):
+    try:
+        return subprocess.check_output(
+            ["xdotool", *args],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2
+        ).strip()
+    except Exception:
+        return ""
+
+def escape(value):
+    return value.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
+
+def get_focus():
+    wid = xdo("getwindowfocus")
+    if not wid:
+        return "FOCUS\t0\t\t\t"
+
+    pid = xdo("getwindowpid", wid)
+    cls = xdo("getwindowclassname", wid)
+    title = xdo("getwindowname", wid)
+
+    app = ""
+    try:
+        app = os.path.basename(os.readlink(f"/proc/{pid}/exe"))
+    except Exception:
+        pass
+
+    try:
+        pid = str(int(pid))
+    except Exception:
+        pid = "0"
+
+    return "FOCUS\t{}\t{}\t{}\t{}".format(
+        pid, escape(cls), escape(title), escape(app)
+    )
+
+while True:
+    try:
+        message = get_focus()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.connect(SOCKET)
+            s.sendall((message + "\n").encode())
+    except Exception as e:
+        print(f"DMEM X11 agent: {e}", flush=True)
+
+    time.sleep(1)

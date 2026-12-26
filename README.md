@@ -179,6 +179,51 @@ To diagnose another game, compare `user` and `sys` time per thread in `/proc/<pi
 - This is PCIe 2.0. CPU writes to VRAM go over the bus, so a game that *reads* from that memory may run slower. In practice the gain outweighs the loss.
 - In RDR2, **async compute on RADV/Polaris dropped it to 16–21 FPS**: leave it off.
 
+### VRAM priority for the game (dmem cgroup, optional)
+
+When VRAM fills up, the driver has to move something to system RAM, and it may pick the game's own data, which causes stutter. The kernel's `dmem` cgroup lets the focused program keep its VRAM. **It only matters when VRAM is full**; otherwise FPS doesn't change. I haven't measured the gain on this PC.
+
+| Piece | What it does |
+|---|---|
+| [`kernel/dmem.myfrag`](kernel/dmem.myfrag) | `CONFIG_CGROUP_DMEM=y`. **Void's stock kernels (6.18 and 7.3) have it off**, so this needs a custom kernel. To check yours: `ls /sys/fs/cgroup/dmem.capacity` |
+| [dmemcg-booster](https://github.com/Nitrux/dmemcg-booster) (Nitrux's fork of [Valve's](https://gitlab.steamos.cloud/holo/dmemcg-booster), MIT) | service that protects the focused program's VRAM. Not included here: build it from source |
+| [`vram/dmemcg-x11-agent`](vram/dmemcg-x11-agent) | tells the service which window is focused, once a second. **X11 only** |
+
+```sh
+# 1. build the service (same version used here)
+sudo xbps-install -S git cargo pkg-config dbus-devel xdotool
+git clone https://github.com/Nitrux/dmemcg-booster
+cd dmemcg-booster
+git checkout c27232059474d895743d60b32e78187f136ef2de
+cargo build --release --locked
+sudo install -m 755 target/release/dmemcg-booster /usr/local/bin/
+
+# 2. install the agent, the settings and the service (paths assume both folders are side by side)
+cd ../fx6300-legacy-pc/vram
+sudo install -m 755 dmemcg-x11-agent /usr/local/bin/
+sudo install -D -m 644 00-global.conf /etc/dmemcg-booster/00-global.conf
+sudo install -D -m 755 runit/dmemcg-booster/run /etc/sv/dmemcg-booster/run
+sudo ln -s /etc/sv/dmemcg-booster /var/service/
+install -D -m 644 dmemcg-x11-agent.desktop ~/.config/autostart/dmemcg-x11-agent.desktop
+```
+
+Log out and back in. With a game focused, this should show your card and a number above 0:
+
+```sh
+grep -H . /sys/fs/cgroup/dmemcg-booster.focused/dmem.low
+```
+
+To undo:
+
+```sh
+sudo rm /var/service/dmemcg-booster
+rm ~/.config/autostart/dmemcg-x11-agent.desktop
+```
+
+- Whatever is focused gets the priority, the browser included. To limit it to some programs, see the [Nitrux wiki](https://github.com/Nitrux/dmemcg-booster/wiki).
+- Some people report stutter **caused** by dmemcg-booster. If your games get worse, undo it.
+- `fx-tune.sh` doesn't install this, because it would do nothing on the stock kernel.
+
 ### Driver patch (optional)
 
 The kernel uses a custom amdgpu patch (`userptr` fast path), published at [deadlynch/phenom-kernel-patches](https://github.com/deadlynch/phenom-kernel-patches). It **weakens a security check**: read the caveats before using it.
@@ -322,10 +367,11 @@ kernel/
   customization.cfg          linux-tkg config
   fx6300.myfrag              config fragment: AMD only, sensors, qdiscs
   extras.myfrag              controllers, tethering, miscellaneous
-  dmem.myfrag                dmem cgroup
+  dmem.myfrag                dmem cgroup (VRAM priority)
   fx6300-modprobed.db        module list (modprobed-db)
 mesa/
   void-packages-bdver2-mesa-26.3.1.patch
+vram/                        focus agent and service for dmemcg-booster
 gpu/
   rx580-oc                   RX 580 overclock through sysfs, with limits
 system/
@@ -338,7 +384,5 @@ system/
   networkmanager/            /etc/NetworkManager/dispatcher.d/
   xorg/                      /etc/X11/xorg.conf.d/
 ```
-
-The `dmem` cgroup fragment is there for `dmemcg-booster`, a local tool that isn't part of this repository.
 
 Comments inside some scripts and configs are in Portuguese. Interface names (`enp3s0`) and the `rx580-oc` limits are for **this** machine: adjust them to yours before using anything.
