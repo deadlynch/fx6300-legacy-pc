@@ -18,7 +18,7 @@ Baseado no [Void Linux](https://voidlinux.org) com a área de trabalho XFCE. **N
 | **Pendrive** | 4 GB ou mais, que também será apagado |
 | **Internet** | Para baixar Steam, Heroic e Discord no primeiro uso |
 
-**Só AMD, de ponta a ponta.** O driver aberto da AMD é o que torna estes ajustes possíveis. NVIDIA e Intel não são suportadas: com uma GT 710, GT 730 ou GT 1030 não haverá ganho, e muitos jogos podem nem abrir. O instalador avisa se a sua placa não for compatível, mas não impede a instalação.
+**Só AMD, de ponta a ponta.** O driver aberto da AMD é o que torna estes ajustes possíveis ([entenda por quê](#por-que-só-placas-de-vídeo-amd)). NVIDIA e Intel não são suportadas: com uma GT 710, GT 730 ou GT 1030 não haverá ganho, e muitos jogos podem nem abrir. O instalador avisa se a sua placa não for compatível, mas não impede a instalação.
 
 ## Leia antes de instalar
 
@@ -67,6 +67,86 @@ A tela não apaga nem bloqueia sozinha, para não atrapalhar quem joga com contr
 ## Atualizações
 
 O botão **Atualizar o sistema**, na Central FX, atualiza tudo, **menos o kernel para FX**. Ele fica na versão da imagem e não recebe correções de segurança. Também traz um patch no `amdgpu` que [enfraquece uma checagem de segurança](https://github.com/deadlynch/phenom-kernel-patches).
+
+## Perguntas frequentes
+
+### Por que o Void Linux como base?
+
+- **É leve.** Poucos programas rodam em segundo plano, o que importa em um processador antigo.
+- **É atualizado sem trocar de versão.** Kernel e driver de vídeo chegam continuamente, sem reinstalar o sistema a cada ano.
+- **É fácil de personalizar.** O Void oferece as ferramentas para montar uma imagem própria, com kernel e pacotes nossos.
+- **Já era o sistema do PC de referência.** Os ajustes nasceram e foram medidos nele.
+
+O preço é uma comunidade menor que a do Ubuntu ou do Fedora, com menos tutoriais. Por isso a imagem já vem configurada e traz a Central FX.
+
+### Por que só placas de vídeo AMD?
+
+Porque o projeto depende de um driver aberto, que vem no próprio sistema:
+
+| | AMD | NVIDIA |
+|---|---|---|
+| **Driver de jogos** | Aberto: `amdgpu` no kernel e Mesa | Fechado. Nas placas mais novas, só a parte do kernel é aberta |
+| **Instalação** | Já vem no sistema | À parte. Precisa ser compilado para cada kernel, inclusive o nosso |
+| **Placas antigas** | Continuam no mesmo driver | Dependem de versões antigas do driver, que a NVIDIA deixa de atualizar |
+| **Resizable BAR sem ajuda do BIOS** | O driver amplia o acesso à memória sozinho | O driver aberto da comunidade (nouveau) não faz isso, e o oficial não foi testado aqui |
+| **Corrigir ou ajustar** | Podemos ler, medir e alterar o código | Só a NVIDIA pode mudar a parte fechada |
+
+Não é uma crítica às placas NVIDIA: elas funcionam no Linux, mas os ajustes desta imagem não foram feitos para elas. Mesmo na AMD, o firmware da placa é fechado.
+
+### Vai ter versão para NVIDIA? E Intel Arc?
+
+**NVIDIA:** talvez no futuro, como uma imagem separada. Não há data. **Intel Arc:** o driver também é aberto, mas não temos uma placa para testar, e a imagem não inclui o driver Vulkan dela.
+
+### Por que a placa precisa ter Resizable BAR?
+
+Porque esse é o maior ganho do projeto. Sem ele, o processador enxerga só **256 MB** da memória da placa por vez. Quando um jogo precisa de mais, o FX gasta tempo movendo dados em vez de rodar o jogo. Com ele, o acesso é à memória inteira.
+
+O BIOS das placas-mãe AM3+ não costuma ter essa opção. Aqui o kernel abre o caminho no processador, e o driver da AMD faz o resto. [Detalhes técnicos](docs/rebar.pt-BR.md).
+
+### Quais placas servem? Precisa ser da linha RX?
+
+O que vale é a placa **oferecer o recurso**, e não o nome. O instalador verifica isso no seu PC e avisa.
+
+| Placa | Situação |
+|---|---|
+| **RX 580** | Testada, com os 8 GB acessíveis |
+| **Outras RX (400, 500, Vega, 5000 e mais novas)** | Devem funcionar, mas não foram testadas |
+| **RX 6400 e RX 6500 XT** | Não recomendadas: usam só 4 vias PCIe, e as placas-mãe dos FX são PCIe 2.0 ou mais antigas |
+| **R7, R9 e HD** | Varia por modelo. O instalador diz se a sua serve |
+
+Testou outra placa? [Conte para nós](https://github.com/deadlynch/fx6300-legacy-pc/issues).
+
+### E se a minha placa não tiver Resizable BAR?
+
+O sistema instala mesmo assim, mas sem o ganho principal. Se a placa for AMD, os outros ajustes continuam valendo.
+
+### Por que alguns FX usam outro kernel?
+
+O kernel para FX usa instruções que só existem a partir do Piledriver, como no FX-6300 e no FX-8350. Os Bulldozer, como o FX-6100 e o FX-8150, não conseguem iniciá-lo, então o instalador usa o kernel do Void. Eles **também têm Resizable BAR** e os outros ajustes, menos a prioridade de memória de vídeo.
+
+### Funciona em Ryzen, Phenom II ou Intel?
+
+Não é o objetivo. O truque do Resizable BAR só existe nos processadores AMD da família dos FX. Em um Ryzen, basta ligar a opção no BIOS.
+
+### Por que desligar as proteções do processador?
+
+As proteções contra falhas como a Spectre custam desempenho, e isso pesa mais em um processador antigo. Desligá-las é uma troca: mais velocidade, menos segurança. Por isso a imagem é só para jogos. O **Modo seguro** mantém as proteções ligadas.
+
+### É mais rápido que o Windows?
+
+Não medimos, então não prometemos. A nossa comparação é no próprio Linux, com e sem o Resizable BAR.
+
+### A imagem faz overclock?
+
+Não. Ela só deixa o ajuste da placa liberado para quem quiser usar. O overclock do [PC de referência](docs/reference-pc.pt-BR.md) não vem nela.
+
+### Posso manter o Windows?
+
+Só em outro disco. O instalador apaga por inteiro os discos escolhidos e não mexe nos demais. Para trocar de sistema, use o menu de boot da placa-mãe.
+
+### Já uso outro Linux. Preciso reinstalar?
+
+Não. O ajuste principal funciona em outras distribuições: siga o [guia do Resizable BAR](docs/rebar.pt-BR.md).
 
 ## Para curiosos
 
