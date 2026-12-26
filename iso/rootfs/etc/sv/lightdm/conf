@@ -1,0 +1,3 @@
+# tela de login no idioma do sistema
+[ ! -r /etc/locale.conf ] || . /etc/locale.conf
+export LANG

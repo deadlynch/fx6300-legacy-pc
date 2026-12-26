@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Instalador grafico do FX Void: poucas telas, sem termos tecnicos."""
+import re, subprocess, threading, unicodedata
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Pango
+
+DISCO = ["sudo", "-n", "/usr/bin/fx-instalar-disco"]
+TECLADOS = [  # nome, layout, modelo, variante, console
+    ("Português (Brasil, ABNT2)", "br", "abnt2", "", "br-abnt2"),
+    ("English (US)", "us", "pc105", "", "us"),
+    ("US internacional (com acentos)", "us", "pc105", "intl", "us-acentos"),
+    ("English (UK)", "gb", "pc105", "", "uk"),
+    ("Português (Portugal)", "pt", "pc105", "", "pt-latin1"),
+    ("Español", "es", "pc105", "", "es"),
+    ("Español (Latinoamérica)", "latam", "pc105", "", "la-latin1"),
+    ("Deutsch", "de", "pc105", "", "de-latin1"),
+    ("Français", "fr", "pc105", "", "fr-latin1"),
+]
+T = {
+ "pt": dict(
+  idioma="pt_BR.UTF-8", voltar="Voltar", continuar="Continuar",
+  t_aviso="Este é um sistema para jogos",
+  aviso="Ele prioriza desempenho e desliga proteções do processador.\n\nNão use para trabalho, banco ou dados sensíveis.",
+  entendi="Entendi, continuar",
+  t_gpu="Sua placa de vídeo não é compatível",
+  gpu="Este sistema precisa de uma placa AMD com Resizable BAR.\n\nSem ela, não espere ganho de desempenho, e muitos jogos podem nem abrir.",
+  t_cpu="Este PC não é um AMD FX",
+  cpu="Este sistema foi feito só para processadores AMD FX. Não é recomendado para este PC.",
+  t_rebar="O Resizable BAR está desligado",
+  rebar="Se você entrou pelo modo seguro porque o PC travou, pode continuar: o sistema será instalado sem esse recurso, com menos desempenho.\n\nSe não foi por isso, reinicie e escolha a primeira opção do menu.",
+  mesmo="Instalar mesmo assim",
+  t_disco="Onde instalar?", disco="Tudo o que estiver nos discos marcados será apagado.",
+  windows="tem Windows ou arquivos dele", pequeno="pequeno demais (mínimo 25 GB)", ro="protegido contra gravação", uso="em uso agora",
+  dica="Para usar mais de um disco, marque todos os que quiser.",
+  t_raid="Como usar os discos?", raid0="Usar como um só", raid0_x="Mais espaço e mais velocidade. Se qualquer um dos discos falhar, você perde tudo.",
+  raid1="Espelhar", raid1_x="Guarda uma cópia de tudo em dois discos, e sobra menos espaço. Se um falhar, seus arquivos continuam salvos, o PC continua ligando e avisa que é preciso trocar o disco.",
+  misto="Atenção: você escolheu um SSD e um HD. O conjunto pode ficar tão lento quanto o HD.",
+  nenhum="Nenhum disco encontrado. Confira se o disco está bem conectado e reinicie o PC.",
+  t_usuario="Crie seu usuário", nome="Seu nome", senha="Senha", senha2="Repita a senha", teclado="Teclado", fuso="Fuso horário",
+  teste="Digite aqui para testar o teclado (ç, @, acentos)", login="Seu usuário será: ",
+  e_nome="Escreva um nome com pelo menos uma letra.", e_senha="Escolha uma senha.", e_igual="As duas senhas estão diferentes.",
+  t_conf="Apagar tudo e instalar?", conf="TUDO será apagado em:\n\n{disco}\n\nIsso inclui Windows, fotos, jogos e documentos. Não dá para desfazer.",
+  apagar="Apagar e instalar",
+  t_prog="Instalando...", prog="Não desligue o PC nem retire o pendrive.",
+  preparar="Preparando o disco", copiar="Copiando o sistema", configurar="Configurando", iniciar="Preparando a inicialização (pode demorar)", terminar="Terminando", pronto="Pronto",
+  t_fim="Pronto!", fim="O sistema foi instalado.\n\nClique em Reiniciar e retire o pendrive quando a tela apagar.", reiniciar="Reiniciar",
+  t_erro="A instalação não terminou",
+  erro="Reinicie o PC pelo pendrive e tente de novo. Se falhar outra vez, tente outro disco ou outro pendrive.\n\nPara quem for ajudar você: o detalhe está em /var/log/fx-instalar.log (etapa: {etapa}).", fechar="Fechar"),
+ "en": dict(
+  idioma="en_US.UTF-8", voltar="Back", continuar="Continue",
+  t_aviso="This is a gaming system",
+  aviso="It puts performance first and turns off processor protections.\n\nDo not use it for work, banking or sensitive data.",
+  entendi="I understand, continue",
+  t_gpu="Your graphics card is not supported",
+  gpu="This system needs an AMD card with Resizable BAR.\n\nWithout it, don't expect better performance, and many games may not even start.",
+  t_cpu="This PC is not an AMD FX",
+  cpu="This system is made only for AMD FX processors. It is not recommended for this PC.",
+  t_rebar="Resizable BAR is off",
+  rebar="If you used safe mode because the PC froze, you can continue: the system will be installed without this feature, with less performance.\n\nOtherwise, restart and pick the first option in the menu.",
+  mesmo="Install anyway",
+  t_disco="Where to install?", disco="Everything on the disks you tick will be erased.",
+  windows="has Windows or its files", pequeno="too small (25 GB minimum)", ro="write-protected", uso="in use right now",
+  dica="To use more than one disk, tick all the ones you want.",
+  t_raid="How to use the disks?", raid0="Use as one", raid0_x="More space and more speed. If any of the disks fails, you lose everything.",
+  raid1="Mirror", raid1_x="Keeps a copy of everything on two disks, leaving less space. If one fails, your files are still safe, the PC still starts, and it tells you to replace the disk.",
+  misto="Careful: you picked an SSD and a hard drive. Together they may be as slow as the hard drive.",
+  nenhum="No disk found. Check that the disk is properly connected and restart the PC.",
+  t_usuario="Create your user", nome="Your name", senha="Password", senha2="Repeat the password", teclado="Keyboard", fuso="Time zone",
+  teste="Type here to test the keyboard", login="Your username will be: ",
+  e_nome="Type a name with at least one letter.", e_senha="Choose a password.", e_igual="The two passwords don't match.",
+  t_conf="Erase everything and install?", conf="EVERYTHING will be erased on:\n\n{disco}\n\nThis includes Windows, photos, games and documents. It can't be undone.",
+  apagar="Erase and install",
+  t_prog="Installing...", prog="Don't turn off the PC or remove the USB stick.",
+  preparar="Preparing the disk", copiar="Copying the system", configurar="Setting up", iniciar="Preparing startup (may take a while)", terminar="Finishing", pronto="Done",
+  t_fim="Done!", fim="The system was installed.\n\nClick Restart and remove the USB stick when the screen goes dark.", reiniciar="Restart",
+  t_erro="The installation did not finish",
+  erro="Restart the PC from the USB stick and try again. If it fails again, try another disk or another USB stick.\n\nFor whoever is helping you: details are in /var/log/fx-instalar.log (step: {etapa}).", fechar="Close"),
+}
+
+def login_de(nome):
+    s = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]", "", s.split()[0] if s.split() else "")
+    s = re.sub(r"^[0-9]+", "", s)[:30]
+    existentes = {l.split(":")[0] for l in open("/etc/passwd")} - {"anon"}
+    return s + "1" if s in existentes else s
+
+class Janela(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="FX Void")
+        self.set_default_size(720, 520); self.set_position(Gtk.WindowPosition.CENTER)
+        self.gravando = False
+        self.connect("delete-event", lambda *a: self.gravando)
+        self.connect("destroy", Gtk.main_quit)
+        self.marcados = []; self.raid = ""; self.nome = ""
+        self.inicio()
+
+    def tela(self, titulo, texto=None, botoes=()):
+        if self.get_child(): self.remove(self.get_child())
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=32); v.set_size_request(656, -1)  # largura fixa: sem ela, texto longo estica a janela para baixo
+        l = Gtk.Label(xalign=0, wrap=True); l.set_markup(f"<span size='xx-large' weight='bold'>{GLib.markup_escape_text(titulo)}</span>")
+        v.pack_start(l, False, False, 0)
+        if texto:
+            l = Gtk.Label(xalign=0, wrap=True); l.set_markup(f"<span size='large'>{GLib.markup_escape_text(texto)}</span>")
+            v.pack_start(l, False, False, 0)
+        corpo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); v.pack_start(corpo, True, True, 0)
+        b = Gtk.Box(spacing=12); v.pack_end(b, False, False, 0); feitos = []
+        for i, (txt, acao, estilo) in enumerate(botoes):
+            w = Gtk.Button(label=txt); w.set_size_request(150, 46); w.connect("clicked", lambda _, a=acao: a())
+            if estilo: w.get_style_context().add_class(estilo)
+            (b.pack_start if i == 0 and len(botoes) > 1 else b.pack_end)(w, False, False, 0); feitos.append(w)
+        self.add(v); self.show_all(); return corpo, feitos
+
+    def inicio(self):
+        c, _ = self.tela("FX Void", "Escolha o idioma / Choose your language")
+        for cod, txt in (("pt", "Português (Brasil)"), ("en", "English")):
+            b = Gtk.Button(); l = Gtk.Label(); l.set_markup(f"<span size='x-large'>{txt}</span>"); b.add(l)
+            b.set_size_request(-1, 80); b.connect("clicked", lambda _, x=cod: self.escolhe(x)); c.pack_start(b, False, False, 0)
+        self.show_all()
+
+    def escolhe(self, cod):
+        self.cod = cod; self.t = T[cod]; self.tec = 0 if cod == "pt" else 1; self.fuso = "America/Sao_Paulo" if cod == "pt" else "UTC"
+        self.aviso()
+
+    def aviso(self):
+        t = self.t; self.tela(t["t_aviso"], t["aviso"], [(t["voltar"], self.inicio, None), (t["entendi"], self.compat, "suggested-action")])
+
+    def compat(self):
+        t = self.t; r = subprocess.run(["fx-verifica"], capture_output=True).returncode
+        k = {1: "gpu", 2: "cpu", 3: "rebar"}.get(r)
+        if not k: return self.discos()
+        self.tela(t["t_" + k], t[k], [(t["voltar"], self.aviso, None), (t["mesmo"], self.discos, None)])
+
+    def discos(self):
+        t = self.t; self.marcados = []; self.raid = ""
+        c, (_, ir) = self.tela(t["t_disco"], t["disco"], [(t["voltar"], self.aviso, None), (t["continuar"], self.depois_discos, "suggested-action")])
+        ir.set_sensitive(False)
+        linhas = subprocess.run(DISCO + ["--listar"], capture_output=True, text=True).stdout.splitlines()
+        if not linhas: c.add(Gtk.Label(label=t["nenhum"], xalign=0, wrap=True))
+        def marca(w, d):
+            if w.get_active(): self.marcados.append(d)
+            else: self.marcados.remove(d)
+            ir.set_sensitive(bool(self.marcados))
+        livres = 0
+        for l in linhas:
+            n, tam, mod, win, mot, hd = l.split("|")
+            txt = f"{mod}, {int(tam) / 1e9:.0f} GB, {'HD' if hd == '1' else 'SSD'}"
+            if win == "1": txt += "  -  " + t["windows"]
+            w = Gtk.CheckButton(label=txt + (f"  -  {t[mot]}" if mot else "")); livres += not mot
+            w.set_sensitive(not mot); w.connect("toggled", marca, (n, txt, hd)); c.pack_start(w, False, False, 6)
+        if livres > 1: c.pack_start(Gtk.Label(label=t["dica"], xalign=0, wrap=True), False, False, 6)
+        self.show_all()
+
+    def depois_discos(self):
+        t = self.t
+        if len(self.marcados) < 2: self.raid = ""; return self.usuario()
+        misto = len({d[2] for d in self.marcados}) > 1
+        c, _ = self.tela(t["t_raid"], t["misto"] if misto else None, [(t["voltar"], self.discos, None)])
+        for r in ("raid0", "raid1"):
+            b = Gtk.Button(); l = Gtk.Label(wrap=True, xalign=0, margin=12, max_width_chars=70)
+            l.set_markup(f"<span size='x-large' weight='bold'>{t[r]}</span>\n{GLib.markup_escape_text(t[r + '_x'])}"); b.add(l)
+            b.connect("clicked", lambda _, x=r: self.escolhe_raid(x)); c.pack_start(b, False, False, 0)
+        self.show_all()
+
+    def escolhe_raid(self, r): self.raid = r; self.usuario()
+
+    def usuario(self):
+        t = self.t
+        c, _ = self.tela(t["t_usuario"], None, [(t["voltar"], self.discos, None), (t["continuar"], self.valida, "suggested-action")])
+        g = Gtk.Grid(row_spacing=10, column_spacing=12); c.add(g)
+        def linha(i, rot, w): g.attach(Gtk.Label(label=rot, xalign=0), 0, i, 1, 1); w.set_hexpand(True); g.attach(w, 1, i, 1, 1)
+        self.c_nome = Gtk.Entry(text=self.nome); self.c_s1 = Gtk.Entry(visibility=False); self.c_s2 = Gtk.Entry(visibility=False)
+        tec = Gtk.ComboBoxText(); [tec.append_text(x[0]) for x in TECLADOS]
+        def troca(w):
+            self.tec = w.get_active(); _, a, m, v, _ = TECLADOS[self.tec]
+            subprocess.run(["setxkbmap", "-model", m, "-layout", a, "-variant", v])
+        tec.connect("changed", troca); tec.set_active(self.tec)
+        linha(0, t["nome"], self.c_nome); info = Gtk.Label(xalign=0); g.attach(info, 1, 1, 1, 1)
+        linha(2, t["teclado"], tec); g.attach(Gtk.Entry(placeholder_text=t["teste"]), 1, 3, 1, 1)
+        linha(4, t["senha"], self.c_s1); linha(5, t["senha2"], self.c_s2)
+        if self.cod != "pt":
+            z = Gtk.ComboBoxText(); zonas = ["UTC"] + sorted(l.split("\t")[2].strip() for l in open("/usr/share/zoneinfo/zone.tab") if l[0] != "#")
+            [z.append_text(x) for x in zonas]; z.set_active(zonas.index(self.fuso)); z.set_wrap_width(4)
+            z.connect("changed", lambda w: setattr(self, "fuso", w.get_active_text())); linha(6, t["fuso"], z)
+        self.erro = Gtk.Label(xalign=0); c.pack_end(self.erro, False, False, 0)
+        def muda(*_): info.set_text(t["login"] + login_de(self.c_nome.get_text()) if login_de(self.c_nome.get_text()) else "")
+        self.c_nome.connect("changed", muda); muda(); self.show_all(); self.c_nome.grab_focus()
+
+    def valida(self):
+        t = self.t; self.nome = self.c_nome.get_text().strip(); s = self.c_s1.get_text()
+        e = "e_nome" if not login_de(self.nome) else "e_senha" if not s else "e_igual" if s != self.c_s2.get_text() else None
+        if e: self.erro.set_markup(f"<span foreground='#c01c28' weight='bold'>{t[e]}</span>"); return
+        self.senha = s
+        self.tela(t["t_conf"], t["conf"].format(disco="\n".join(d[1] for d in self.marcados) + (f"\n({t[self.raid]})" if self.raid else "")), [(t["voltar"], self.usuario, None), (t["apagar"], self.instala, "destructive-action")])
+
+    def instala(self):
+        t = self.t; self.gravando = True
+        c, _ = self.tela(t["t_prog"], t["prog"])
+        self.barra = Gtk.ProgressBar(show_text=True); self.etapa = Gtk.Label(xalign=0); c.pack_start(self.etapa, False, False, 0); c.pack_start(self.barra, False, False, 0); self.show_all()
+        _, a, m, v, con = TECLADOS[self.tec]
+        cfg = dict(DISCO=" ".join(d[0] for d in self.marcados), RAID=self.raid, NOME=self.nome, LOGIN=login_de(self.nome), SENHA=self.senha, IDIOMA=t["idioma"], XKB=a, XMODELO=m, XVAR=v, CONSOLE=con, FUSO=self.fuso)
+        def fundo():
+            fim = "desconhecida"
+            try:
+                p = subprocess.Popen(DISCO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                p.stdin.write("".join(f"{k}={x}\n" for k, x in cfg.items())); p.stdin.close()
+                for l in p.stdout:
+                    pct, _, et = l.strip().partition(" "); fim = et
+                    if pct.isdigit(): GLib.idle_add(self.progresso, int(pct), et)
+                p.wait()
+                if p.returncode == 0 and fim == "pronto": GLib.idle_add(self.acabou); return
+            except OSError as e: fim = str(e)
+            GLib.idle_add(self.falhou, fim)
+        threading.Thread(target=fundo, daemon=True).start()
+
+    def progresso(self, pct, et):
+        self.barra.set_fraction(min(pct, 100) / 100); self.barra.set_text(f"{min(pct, 100)}%"); self.etapa.set_text(self.t.get(et, et))
+    def acabou(self):
+        t = self.t; self.gravando = False; self.tela(t["t_fim"], t["fim"], [(t["reiniciar"], lambda: subprocess.run(["sudo", "-n", "reboot"]), "suggested-action")])
+    def falhou(self, et):
+        t = self.t; self.gravando = False; self.tela(t["t_erro"], t["erro"].format(etapa=et), [(t["fechar"], self.destroy, None)])
+
+Janela(); Gtk.main()

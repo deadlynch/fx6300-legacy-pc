@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Epic and GOG (Heroic)
+Name[pt_BR]=Epic e GOG (Heroic)
+Icon=com.heroicgameslauncher.hgl
+Exec=fx-central --heroic

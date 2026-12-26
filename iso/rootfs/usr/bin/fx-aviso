@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""No login: cria os icones, avisa uma vez se o PC nao e compativel e abre a Central FX no primeiro uso."""
+import glob, hashlib, os, shutil, subprocess, sys
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+if os.path.exists("/run/initramfs/live"): sys.exit()
+PT = os.environ.get("LANG", "").startswith("pt")
+t = lambda pt, en: pt if PT else en
+CFG = os.path.expanduser("~/.config/fx"); os.makedirs(CFG, exist_ok=True)
+def primeira(n):
+    p = f"{CFG}/{n}"
+    if os.path.exists(p): return False
+    open(p, "w").close(); return True
+
+if primeira("icones"):
+    area = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or os.path.expanduser("~/Desktop"); os.makedirs(area, exist_ok=True)
+    for f in sorted(glob.glob("/usr/share/fx/desktop/*.desktop"), reverse=True):
+        d = os.path.join(area, os.path.basename(f)); shutil.copy(f, d); os.chmod(d, 0o755)
+        # sem esta marca o XFCE pergunta se o atalho e confiavel
+        subprocess.run(["gio", "set", "-t", "string", d, "metadata::xfce-exe-checksum", hashlib.sha256(open(d, "rb").read()).hexdigest()])
+MSG = {
+ 1: t("Sua placa de vídeo não é compatível.\n\nEste sistema precisa de uma placa AMD com Resizable BAR. Sem ela, não espere ganho de desempenho, e muitos jogos podem nem abrir.",
+      "Your graphics card is not supported.\n\nThis system needs an AMD card with Resizable BAR. Without it, don't expect better performance, and many games may not even start."),
+ 2: t("Este PC não é um AMD FX.\n\nEste sistema foi feito só para processadores AMD FX.", "This PC is not an AMD FX.\n\nThis system is made only for AMD FX processors."),
+ 3: t("O Resizable BAR está desligado.\n\nOs jogos podem ficar bem mais lentos. Se você entrou pelo modo seguro, reinicie e escolha a primeira opção.",
+      "Resizable BAR is off.\n\nGames may run much slower. If you used safe mode, restart and pick the first option."),
+}
+c = subprocess.run(["fx-verifica"], capture_output=True).returncode
+if c in MSG and primeira(f"aviso-{c}"):
+    d = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK, text=MSG[c]); d.set_title("FX Void"); d.run(); d.destroy()
+    while Gtk.events_pending(): Gtk.main_iteration()
+falhou = any(open(m).read().strip() == "1" for m in glob.glob("/sys/fs/btrfs/*/devinfo/*/missing"))    # avisa em todo login
+if primeira("central") or falhou or not shutil.which("steam") or not os.path.exists("/var/lib/flatpak/app/com.discordapp.Discord/current/active"): os.execvp("fx-central", ["fx-central"])

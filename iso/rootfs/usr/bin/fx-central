@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Central FX: boas-vindas, situacao do PC, atualizacao e relatorio. --steam, --heroic, --discord: abre o programa ou mostra o andamento."""
+import glob, os, platform, re, shutil, subprocess, sys, threading
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+PT = os.environ.get("LANG", "").startswith("pt")
+t = lambda pt, en: pt if PT else en
+def le(p):
+    try: return open(p).read().strip()
+    except OSError: return ""
+def roda(*c):
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired): return subprocess.CompletedProcess(c, 1, "", "")
+def steam(): return "pronto" if shutil.which("steam") else le("/run/fx-steam")
+FLAT = {"heroic": "com.heroicgameslauncher.hgl", "discord": "com.discordapp.Discord"}
+def pronto(n): return steam() == "pronto" if n == "steam" else os.path.exists(f"/var/lib/flatpak/app/{FLAT[n]}/current/active")
+def abre(n): subprocess.Popen(["steam"] if n == "steam" else ["flatpak", "run", FLAT[n]], start_new_session=True)
+for n in ("steam", "heroic", "discord"):
+    if "--" + n in sys.argv and pronto(n): abre(n); sys.exit()
+
+def temp_gpu():
+    for d in glob.glob("/sys/class/hwmon/hwmon*"):
+        if le(d + "/name") == "amdgpu" and le(d + "/temp1_input").isdigit(): return int(le(d + "/temp1_input")) // 1000
+def driver():
+    m = re.search(r"driverInfo\s*=\s*(Mesa \S+)", roda("vulkaninfo", "--summary").stdout.split("llvmpipe")[0])
+    return m[1] if m and "RADV" in roda("vulkaninfo", "--summary").stdout else ""
+
+def situacao():
+    """Lista de (cor, texto): ok, aviso ou erro."""
+    r = []; c = roda("fx-verifica").returncode
+    r.append({0: ("ok", t("Resizable BAR ligado", "Resizable BAR is on")),
+              1: ("erro", t("Placa de vídeo incompatível: precisa ser AMD com Resizable BAR", "Unsupported graphics card: it must be AMD with Resizable BAR")),
+              2: ("erro", t("Este PC não é um AMD FX", "This PC is not an AMD FX")),
+              3: ("aviso", t("Resizable BAR desligado. Se entrou pelo modo seguro, reinicie e escolha a primeira opção", "Resizable BAR is off. If you used safe mode, restart and pick the first option"))}
+             .get(c, ("aviso", t("Não foi possível verificar o Resizable BAR", "Could not check Resizable BAR"))))
+    d = driver()
+    r.append(("ok", t("Driver de vídeo funcionando", "Graphics driver is working") + f" ({d})") if d else ("erro", t("Driver de vídeo AMD não encontrado", "AMD graphics driver not found")))
+    if any(le(m) == "1" for m in glob.glob("/sys/fs/btrfs/*/devinfo/*/missing")):
+        r.append(("erro", t("Um dos discos espelhados falhou. Faça uma cópia dos arquivos importantes e peça ajuda para trocá-lo", "One of the mirrored disks has failed. Back up your important files and ask for help to replace it")))
+    k = platform.release()
+    r.append(("ok", t("Kernel para FX em uso", "FX kernel in use") if "-tkg-" in k else t("Kernel do Void em uso", "Void kernel in use")))
+    g = temp_gpu()
+    if g is not None: r.append(("ok" if g < 85 else "aviso", t("Temperatura da placa de vídeo", "Graphics card temperature") + f": {g} °C"))
+    return r
+
+def relatorio():
+    """So modelos e versoes: sem nome, usuario, IP, numeros de serie ou UUID."""
+    cpu = re.search(r"^model name\s*:\s*(.*)$", le("/proc/cpuinfo"), re.M); mem = re.search(r"MemTotal:\s*(\d+)", le("/proc/meminfo"))
+    gpu = [re.sub(r"^\S+ ", "", l) for l in roda("lspci", "-nn").stdout.splitlines() if re.search(r"VGA|3D|Display", l)]
+    par = [p for p in le("/proc/cmdline").split() if re.match(r"(pci|mitigations|amdgpu\.\w+|nowatchdog|transparent_hugepage)\b", p)]
+    pk = lambda n: roda("xbps-query", "-p", "pkgver", n).stdout.strip() or f"{n}: -"
+    u = shutil.disk_usage("/")
+    return "\n".join([f"CPU: {cpu[1] if cpu else '?'}", f"Placa-mae / Board: {le('/sys/class/dmi/id/board_vendor')} {le('/sys/class/dmi/id/board_name')}",
+        f"BIOS: {le('/sys/class/dmi/id/bios_version')} ({'UEFI' if os.path.isdir('/sys/firmware/efi') else 'Legacy'})",
+        *[f"GPU: {g}" for g in gpu], f"RAM: {int(mem[1]) / 1048576:.1f} GiB" if mem else "RAM: ?", f"Kernel: {platform.release()}", f"Parametros / Parameters: {' '.join(par)}",
+        roda("fx-verifica").stdout.strip(), f"{pk('mesa')} | {pk('steam')}", f"Disco livre / Free disk: {u.free / 1e9:.0f} / {u.total / 1e9:.0f} GB", *[f"[{a}] {b}" for a, b in situacao()]])
+
+class Central(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Central FX" if PT else "FX Center"); self.set_default_size(600, -1); self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_icon_name("help-browser"); self.connect("destroy", Gtk.main_quit); self.ocupado = False
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=24); v.set_size_request(560, -1); self.add(v)
+        def titulo(x):
+            l = Gtk.Label(xalign=0, margin_top=8); l.set_markup(f"<span size='x-large' weight='bold'>{x}</span>"); v.pack_start(l, False, False, 0)
+        def texto(x=""):
+            l = Gtk.Label(label=x, xalign=0, wrap=True); v.pack_start(l, False, False, 0); return l
+        titulo(t("Jogos e conversa", "Games and chat")); self.l_steam = texto(); self.apps = {}
+        b = Gtk.Box(spacing=10, homogeneous=True); v.pack_start(b, False, False, 0)
+        for n, x in (("steam", "Steam"), ("heroic", t("Epic e GOG", "Epic and GOG")), ("discord", "Discord")):
+            w = self.apps[n] = Gtk.Button(label=x); w.connect("clicked", lambda _, n=n: abre(n)); b.pack_start(w, True, True, 0)
+        texto(t("Instale os jogos normalmente, inclusive os de Windows. Nos jogos da Steam, Shift direito + F12 mostra o FPS.",
+                "Install games as usual, Windows ones included. In Steam games, right Shift + F12 shows the FPS."))
+        titulo(t("Meu PC está certo?", "Is my PC all right?")); self.sit = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); v.pack_start(self.sit, False, False, 0)
+        self.sit.add(Gtk.Label(label=t("Verificando...", "Checking..."), xalign=0))
+        titulo(t("Manutenção", "Maintenance")); b = Gtk.Box(spacing=10, homogeneous=True); v.pack_start(b, False, False, 0)
+        self.b_at = Gtk.Button(label=t("Atualizar o sistema", "Update the system")); self.b_at.connect("clicked", self.atualiza)
+        self.b_rel = Gtk.Button(label=t("Copiar relatório para pedir ajuda", "Copy report to ask for help")); self.b_rel.connect("clicked", self.relata)
+        for x in (self.b_at, self.b_rel): b.pack_start(x, True, True, 0)
+        self.barra = Gtk.ProgressBar(); self.barra.set_no_show_all(True); v.pack_start(self.barra, False, False, 0); self.l_man = texto()
+        self.tic(); GLib.timeout_add(700, self.tic); self.fundo(situacao, self.mostra); self.show_all()
+
+    def fundo(self, f, fim): threading.Thread(target=lambda: GLib.idle_add(fim, f()), daemon=True).start()
+    def mostra(self, itens):
+        for w in self.sit.get_children(): self.sit.remove(w)
+        cor = {"ok": ("#2e9e44", "✔"), "aviso": ("#d98200", "!"), "erro": ("#d0312d", "✘")}
+        for c, x in itens:
+            l = Gtk.Label(xalign=0, wrap=True); l.set_markup(f"<span foreground='{cor[c][0]}' weight='bold'>{cor[c][1]}</span>  {GLib.markup_escape_text(x)}"); self.sit.add(l)
+        self.sit.show_all()
+    def tic(self):
+        e = steam()
+        for n, w in self.apps.items(): w.set_sensitive(pronto(n))
+        if e == "pronto" and not all(map(pronto, self.apps)): e = "apps"
+        self.b_at.set_sensitive(not self.ocupado and e not in ("instalando", "apps"))
+        self.l_steam.set_text({"pronto": t("Tudo pronto. Escolha por onde começar:", "All set. Pick where to start:"),
+            "apps": t("A Steam já pode ser usada. Instalando os outros programas.", "Steam is ready to use. Installing the other programs."),
+            "instalando": t("Instalando a Steam e as atualizações. Pode usar o PC, mas não desligue.", "Installing Steam and updates. You can use the PC, but don't turn it off.")}
+            .get(e, t("Conecte-se à internet para instalar os programas: use o ícone de rede, no canto inferior direito.", "Connect to the internet to install the programs: use the network icon, at the bottom right.")))
+        if self.ocupado: self.barra.pulse()
+        return True
+    def atualiza(self, _):
+        self.ocupado = True; self.barra.show(); self.l_man.set_text(t("Atualizando. Não desligue o PC.", "Updating. Don't turn off the PC."))
+        def faz():
+            try: return subprocess.run(["pkexec", "/usr/bin/fx-atualizar"], capture_output=True).returncode
+            except OSError: return 1
+        def fim(c):
+            self.ocupado = False; self.barra.hide()
+            self.l_man.set_text(t("Sistema atualizado. Reinicie o PC quando puder.", "System updated. Restart the PC when you can.") if c == 0
+                else t("Não foi possível atualizar. Confira a internet e tente de novo.", "Could not update. Check the internet and try again."))
+        self.fundo(faz, fim)
+    def relata(self, _):
+        def fim(r):
+            c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); c.set_text(r, -1); c.store()
+            self.l_man.set_text(t("Copiado! Cole com Ctrl+V no seu pedido de ajuda. O texto não tem nome, senha nem IP.", "Copied! Paste it with Ctrl+V in your help request. It has no name, password or IP."))
+        self.fundo(relatorio, fim)
+
+if "--relatorio" in sys.argv: print(relatorio()); sys.exit()
+Central(); Gtk.main()

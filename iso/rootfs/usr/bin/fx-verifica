@@ -1,0 +1,24 @@
+#!/bin/sh
+# Diz se o PC e compativel e se o Resizable BAR esta ativo.
+# saida: 0 ativo, 1 placa de video incompativel, 2 processador incompativel, 3 compativel mas desligado
+P=${FX_ROOT:-}
+fam=$(awk -F: '/^cpu family/{print $2+0; exit}' "$P/proc/cpuinfo")
+vram=0 vis=0 max=0
+for d in "$P"/sys/class/drm/card[0-9]*/device; do
+    [ -r "$d/mem_info_vram_total" ] || continue
+    v=$(cat "$d/mem_info_vram_total")
+    [ "$v" -gt "$vram" ] || continue
+    vram=$v vis=$(cat "$d/mem_info_vis_vram_total") max=0
+    # mascara de tamanhos aceitos: bit n = 2^n MB
+    if [ -r "$d/resource0_resize" ]; then
+        m=$((0x$(cat "$d/resource0_resize"))) n=0
+        while [ "$m" -gt 1 ]; do m=$((m / 2)); n=$((n + 1)); done
+        max=$n
+    fi
+done
+if [ "$fam" != 21 ]; then c=2 t="CPU: nao e AMD FX / not an AMD FX"
+elif [ "$vram" -gt 0 ] && [ $((vis / 1048576 * 10)) -ge $((vram / 1048576 * 9)) ]; then c=0 t="Resizable BAR: ligado / on"
+elif [ "$max" -gt 8 ]; then c=3 t="Resizable BAR: desligado / off"
+else c=1 t="Placa de video incompativel / unsupported graphics card"; fi
+echo "$t"
+exit $c

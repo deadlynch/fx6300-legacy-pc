@@ -1,0 +1,15 @@
+#!/bin/sh
+# interrupcoes no ultimo modulo do FX / interrupts on the last FX module
+exec 2>&1
+n=$(getconf _NPROCESSORS_ONLN)
+[ "$n" -ge 6 ] || exec pause
+cpus=$((n - 2))-$((n - 1))
+nets=$(for d in /sys/class/net/*/device; do [ -e "$d" ] && basename "${d%/device}"; done | paste -sd'|')
+pat="amdgpu|ahci|snd_hda_intel|xhci_hcd|ehci_hcd|ohci_hcd${nets:+|$nets}"
+apply() {
+    grep -E "$pat" /proc/interrupts | cut -d: -f1 | tr -d ' ' | while read -r irq; do
+        echo "$cpus" >"/proc/irq/$irq/smp_affinity_list" 2>/dev/null || :
+    done
+}
+apply; sleep 20; apply    # de novo, para drivers que carregam tarde / again, for late drivers
+exec pause

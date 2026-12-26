@@ -1,0 +1,2 @@
+FROM ghcr.io/void-linux/void-glibc-full:latest
+RUN xbps-install -Syu xbps && xbps-install -yu && xbps-install -y bash git make kmod xz lzo dosfstools e2fsprogs python3

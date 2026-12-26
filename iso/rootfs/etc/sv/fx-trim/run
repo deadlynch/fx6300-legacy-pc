@@ -1,0 +1,8 @@
+#!/bin/sh
+# Mantem o SSD rapido: avisa toda semana quais blocos estao livres. HD sem suporte e ignorado.
+exec 2>&1
+[ ! -e /run/initramfs/live ] || exec pause
+sleep 900
+M=/var/lib/fx-trim
+[ -n "$(find $M -mtime -7 2>/dev/null)" ] || { nice fstrim -a; touch $M; }
+exec sleep 86400

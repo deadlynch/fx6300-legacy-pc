@@ -1,0 +1,10 @@
+#!/bin/sh
+# Atualiza o sistema. Chamado pela Central FX com pkexec; nao aceita argumentos.
+PATH=/usr/bin:/usr/sbin; export PATH
+[ "$(cat /run/fx-steam 2>/dev/null)" != instalando ] || exit 3
+xbps-install -Syu xbps && xbps-install -Syu || exit 1
+# tira do disco os kernels antigos; o que esta em uso e os instalados ficam
+vkpurge rm all
+flatpak update --system -y --noninteractive || exit 1
+flatpak uninstall --system --unused -y --noninteractive
+exit 0

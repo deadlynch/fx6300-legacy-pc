@@ -1,0 +1,23 @@
+# video AMD
+linux-firmware-amd mesa-dri vulkan-loader mesa-vulkan-radeon mesa-vaapi Vulkan-Tools
+# 32 bits, exigido pela Steam e pelo Proton
+libgcc-32bit libstdc++-32bit libdrm-32bit libglvnd-32bit libva-32bit
+mesa-dri-32bit vulkan-loader-32bit mesa-vulkan-radeon-32bit
+# repositorios (a Steam e baixada no primeiro uso, nao vai na ISO)
+void-repo-nonfree void-repo-multilib void-repo-multilib-nonfree
+# jogos
+gamemode libgamemode-32bit MangoHud MangoHud-32bit
+# ferramentas
+python3-gobject gtk+3 firefox-i18n-pt-BR gparted pciutils lm_sensors xfce4-whiskermenu-plugin
+# kernel tkg para FX (padrao) e agente da prioridade de VRAM
+linux-fx xdotool
+# Bluetooth e controles
+bluez blueman libspa-bluetooth steam-udev-rules
+# arquivos compactados, HDs do Windows e emojis
+xarchiver thunar-archive-plugin 7zip unzip zip ntfs-3g exfatprogs noto-fonts-emoji
+# Epic/GOG (Heroic) e Discord vem do Flathub, baixados no primeiro uso
+flatpak xdg-desktop-portal xdg-desktop-portal-gtk
+# som sem falhas com o processador cheio
+rtkit
+# utilitarios do dia a dia: captura de tela (tecla Print), calculadora e PDF
+xfce4-screenshooter galculator atril

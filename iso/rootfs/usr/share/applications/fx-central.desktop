@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FX Center
+Name[pt_BR]=Central FX
+Comment=Check, update and get help
+Comment[pt_BR]=Verificar, atualizar e pedir ajuda
+Icon=help-browser
+Categories=System;
+Exec=fx-central

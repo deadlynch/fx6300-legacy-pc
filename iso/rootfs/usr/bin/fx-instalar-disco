@@ -1,0 +1,157 @@
+#!/bin/bash
+# Grava o sistema no disco. Chamado pelo fx-instalar; roda como root.
+#   fx-instalar-disco --listar      discos possiveis: nome|bytes|modelo|windows(0/1)|motivo do bloqueio|HD(1) ou SSD(0)
+#   fx-instalar-disco < config      linhas CHAVE=valor; escreve "<porcento> <etapa>" na saida
+set -uo pipefail
+LOG=/var/log/fx-instalar.log
+ALVO=/mnt/fx-alvo FONTE=/mnt/fx-fonte
+MIN=$((25 * 1000 * 1000 * 1000))
+
+pendrive() { # disco de onde o sistema iniciou
+    local d; d=$(findmnt -no SOURCE /run/initramfs/live 2>/dev/null || readlink -f /run/initramfs/livedev)
+    [ -b "$d" ] || return 0
+    lsblk -nrso NAME,TYPE "$d" | awk '$2=="disk"||$2=="rom"{print $1}'
+}
+listar() {
+    local n t s ro tran pen mod win mot
+    pen=" $(pendrive | xargs) "
+    while read -r n t s ro tran; do
+        [ "$t" = disk ] || continue
+        case "$n" in zram*|loop*|ram*|fd*|sr*) continue ;; esac
+        case "$pen" in *" $n "*) continue ;; esac
+        mod=$(lsblk -dno MODEL "/dev/$n" | tr -d '|' | xargs); mot=
+        win=0; lsblk -nrpo NAME,FSTYPE "/dev/$n" | grep -q ' ntfs$' && win=1
+        if [ "$ro" = 1 ]; then mot=ro
+        elif [ "$s" -lt "$MIN" ]; then mot=pequeno
+        elif lsblk -nro MOUNTPOINTS "/dev/$n" | grep -q .; then mot=uso
+        fi
+        printf '%s|%s|%s|%s|%s|%s\n' "$n" "$s" "${mod:-$n}" "$win" "$mot" "$(cat "/sys/block/$n/queue/rotational")"
+    done < <(lsblk -dnbro NAME,TYPE,SIZE,RO,TRAN)
+}
+[ "$(id -u)" = 0 ] || { echo "precisa de root" >&2; exit 1; }
+if [ "${1:-}" = --listar ]; then listar; exit; fi
+
+DISCO= RAID= NOME= LOGIN= SENHA= IDIOMA= XKB= XMODELO= XVAR= CONSOLE= FUSO=
+while IFS='=' read -r k v; do
+    case "$k" in DISCO|RAID|NOME|LOGIN|SENHA|IDIOMA|XKB|XMODELO|XVAR|CONSOLE|FUSO) printf -v "$k" '%s' "$v" ;; esac
+done
+: >"$LOG"; chmod 600 "$LOG"
+passo() { echo "$1 $2"; echo "== $2" >>"$LOG"; }
+limpar() { umount -R "$ALVO" 2>/dev/null; umount "$FONTE" 2>/dev/null; }
+falha() { echo "FALHA: $*" >>"$LOG"; limpar; echo "erro $1"; exit 1; }
+r() { "$@" >>"$LOG" 2>&1; }
+no_alvo() { r chroot "$ALVO" "$@"; }
+
+# confere tudo de novo antes de apagar qualquer coisa
+read -ra DISCOS <<<"$DISCO"
+for d in "${DISCOS[@]}"; do listar | awk -F'|' -v d="$d" '$1==d && $5==""{ok=1} END{exit !ok}' || falha disco; done
+[ "$(printf '%s\n' "${DISCOS[@]}" | sort -u | wc -l)" = ${#DISCOS[@]} ] || falha disco
+case "${#DISCOS[@]}:$RAID" in 0:*) falha disco ;; 1:) ;; 1:*) falha disco ;; *:raid0|*:raid1) ;; *) falha disco ;; esac
+[[ $LOGIN =~ ^[a-z][a-z0-9]{0,30}$ ]] && [ -n "$SENHA" ] || falha usuario
+[ -e "/usr/share/zoneinfo/$FUSO" ] && [ -n "$FUSO" ] || falha fuso
+[ -n "$IDIOMA" ] && [ -n "$XKB" ] && [ -n "$CONSOLE" ] || falha idioma
+NOME=${NOME//[:,]/}
+passo 2 preparar
+mkdir -p "$FONTE" "$ALVO"
+r mount -o ro /dev/mapper/live-base "$FONTE" || falha fonte
+ESP= ESPS=() RAIZES=()
+for d in "${DISCOS[@]}"; do
+    D=/dev/$d; p=$D; [[ $D =~ [0-9]$ ]] && p=${D}p
+    r wipefs -af "$D" || falha particionar
+    if [ -d /sys/firmware/efi ]; then    # particao de boot em todos os discos: se um falhar, o outro liga
+        printf 'label: gpt\n,512M,U\n,,L\n' | r sfdisk -W always "$D" || falha particionar
+        ESPS+=("${p}1"); RAIZES+=("${p}2")
+    elif [ "$(blockdev --getsize64 "$D")" -gt 2000000000000 ]; then
+        printf 'label: gpt\n,1M,21686148-6449-6E6F-744E-656564454649\n,,L\n' | r sfdisk -W always "$D" || falha particionar
+        RAIZES+=("${p}2")
+    else
+        printf 'label: dos\n,,L,*\n' | r sfdisk -W always "$D" || falha particionar
+        RAIZES+=("${p}1")
+    fi
+done
+udevadm settle
+RAIZ=${RAIZES[0]} ESP=${ESPS[0]:-}
+if [ -n "$RAID" ]; then
+    FS=btrfs OPC=noatime,compress=zstd:1
+    r mkfs.btrfs -f -L fxvoid -d "$RAID" -m raid1 "${RAIZES[@]}" || falha formatar
+    udevadm settle; r btrfs device scan
+else
+    FS=ext4 OPC=noatime
+    r mkfs.ext4 -F -L fxvoid "$RAIZ" || falha formatar
+fi
+r mount -t $FS -o $OPC "$RAIZ" "$ALVO" || falha formatar
+if [ -n "$ESP" ]; then
+    r mkfs.vfat -F32 "$ESP" && mkdir -p "$ALVO/boot/efi" && r mount "$ESP" "$ALVO/boot/efi" || falha formatar
+fi
+
+passo 5 copiar
+total=$(df -Pk "$FONTE" | awk 'NR==2{print $3}')
+cp -ax "$FONTE/." "$ALVO/" >>"$LOG" 2>&1 & cp=$!
+while kill -0 $cp 2>/dev/null; do
+    sleep 1; echo "$((5 + 70 * $(df -Pk "$ALVO" | awk 'NR==2{print $3}') / total)) copiar"
+done
+wait $cp || falha copiar
+
+passo 76 configurar
+for d in dev proc sys; do r mount --rbind /$d "$ALVO/$d" --make-rslave || falha configurar; done
+{   echo "UUID=$(blkid -s UUID -o value "$RAIZ") / $FS defaults,$OPC 0 $([ $FS = ext4 ] && echo 1 || echo 0)"
+    [ -z "$ESP" ] || echo "UUID=$(blkid -s UUID -o value "$ESP") /boot/efi vfat defaults,nofail 0 0"
+    echo "tmpfs /tmp tmpfs defaults,nosuid,nodev 0 0"; } >"$ALVO/etc/fstab"
+echo fx-void >"$ALVO/etc/hostname"
+printf 'LANG=%s\nLC_COLLATE=C\n' "$IDIOMA" >"$ALVO/etc/locale.conf"
+sed -i "s/^#\(en_US.UTF-8\|$IDIOMA\) /\1 /" "$ALVO/etc/default/libc-locales"
+no_alvo xbps-reconfigure -f glibc-locales || falha configurar
+sed -i '/^#\?KEYMAP=/d' "$ALVO/etc/rc.conf"; echo "KEYMAP=\"$CONSOLE\"" >>"$ALVO/etc/rc.conf"
+mkdir -p "$ALVO/etc/X11/xorg.conf.d"
+printf 'Section "InputClass"\n    Identifier "teclado"\n    MatchIsKeyboard "on"\n    Option "XkbLayout" "%s"\n    Option "XkbModel" "%s"\n    Option "XkbVariant" "%s"\nEndSection\n' \
+    "$XKB" "$XMODELO" "$XVAR" >"$ALVO/etc/X11/xorg.conf.d/00-keyboard.conf"
+ln -sfn "/usr/share/zoneinfo/$FUSO" "$ALVO/etc/localtime"
+g=; for x in wheel audio video floppy cdrom optical kvm network storage users gamemode; do
+    grep -q "^$x:" "$ALVO/etc/group" && g=$g,$x; done
+no_alvo useradd -m -s /bin/bash -c "$NOME" -G "${g#,}" "$LOGIN" || falha usuario
+printf '%s:%s\nroot:%s\n' "$LOGIN" "$SENHA" "$SENHA" | chroot "$ALVO" chpasswd -c SHA512 >>"$LOG" 2>&1 || falha usuario
+echo '%wheel ALL=(ALL:ALL) ALL' >"$ALVO/etc/sudoers.d/wheel"; chmod 440 "$ALVO/etc/sudoers.d/wheel"
+rm -f "$ALVO/etc/motd" "$ALVO/usr/bin/void-installer"; printf 'FX Void \\l\n\n' >"$ALVO/etc/issue"   # textos do pendrive
+rm -f "$ALVO/etc/xdg/autostart/fx-instalar.desktop" "$ALVO/usr/share/applications/fx-instalar.desktop"
+# iniciou pelo modo seguro: esta placa-mae pode nao aceitar o Resizable BAR
+grep -qw pci=big_root_window /proc/cmdline || sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/ pci=big_root_window//' "$ALVO/etc/default/grub"
+
+# Polaris: evita que alguns jogos DirectX 12 fechem ao carregar
+if cat /sys/bus/pci/devices/*/uevent | grep -qE '^PCI_ID=1002:(67[C-F].|6FDF|69[89].)$'; then
+    sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/"$/ amdgpu.vm_size=512"/' "$ALVO/etc/default/grub"
+fi
+
+# espelhamento: ligar mesmo com um disco a menos (a Central FX avisa); vale tambem no modo seguro
+[ "$RAID" != raid1 ] || echo 'GRUB_CMDLINE_LINUX="rootflags=degraded"' >>"$ALVO/etc/default/grub"
+
+# kernels: o do FX (tkg, bdver2) e o padrao; o do Void fica de reserva e no modo seguro.
+# Bulldozer (FX-4100, 6100, 8120, 8150...) nao tem TBM nem FMA3 e trava com bdver2: la fica so o do Void.
+tem_piledriver() { for f in tbm fma bmi1 f16c; do grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || return 1; done; }
+VOID=$(uname -r); TKG=$(cd "$ALVO/usr/lib/modules" && ls -d *-tkg-* 2>/dev/null | head -1)
+if [ -n "$TKG" ] && [ "$(awk -F: '/^cpu family/{print $2+0; exit}' /proc/cpuinfo)" = 21 ] && tem_piledriver; then
+    printf 'GRUB_TOP_LEVEL="/boot/vmlinuz-%s"\n' "$TKG" >>"$ALVO/etc/default/grub"
+    # parametros do PC de referencia que acompanham o tkg
+    sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/"$/ amdgpu.ppfeaturemask=0xffffffff processor.max_cstate=1 tsc=reliable"/' "$ALVO/etc/default/grub"
+elif [ -n "$TKG" ]; then
+    no_alvo xbps-remove -y linux-fx || falha configurar
+    TKG=
+fi
+
+passo 82 iniciar
+for k in $VOID $TKG; do no_alvo dracut --no-hostonly --add-drivers ahci --force --kver "$k" || falha iniciar; done
+passo 94 iniciar
+if [ -n "$ESP" ]; then
+    no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=fxvoid --recheck || falha iniciar
+    no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable || falha iniciar
+    for e in "${ESPS[@]:1}"; do
+        r mkfs.vfat -F32 "$e" && mkdir -p "$ALVO/mnt/esp" && r mount "$e" "$ALVO/mnt/esp" || falha iniciar
+        no_alvo grub-install --target=x86_64-efi --efi-directory=/mnt/esp --removable --no-nvram || falha iniciar
+        r umount "$ALVO/mnt/esp"; rmdir "$ALVO/mnt/esp"
+    done
+else
+    for d in "${DISCOS[@]}"; do no_alvo grub-install --target=i386-pc --recheck "/dev/$d" || falha iniciar; done
+fi
+no_alvo grub-mkconfig -o /boot/grub/grub.cfg && grep -q '^menuentry ' "$ALVO/boot/grub/grub.cfg" || falha iniciar
+passo 98 terminar
+sync; limpar
+echo "100 pronto"

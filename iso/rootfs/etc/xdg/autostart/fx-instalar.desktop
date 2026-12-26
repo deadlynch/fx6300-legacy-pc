@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install FX Void
+Name[pt_BR]=Instalar FX Void
+Icon=system-software-install
+Categories=System;
+Exec=fx-instalar

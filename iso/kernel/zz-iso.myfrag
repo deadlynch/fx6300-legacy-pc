@@ -1,0 +1,17 @@
+# Iguala ao kernel do FX o que a config completa do Void mudaria.
+# Sem EXPERT, o PROCESSOR_SELECT do fx6300.myfrag e ignorado e o suporte a Intel volta.
+CONFIG_EXPERT=y
+CONFIG_DEBUG_INFO_NONE=y
+# CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT is not set
+# CONFIG_DEBUG_INFO_BTF is not set
+# CONFIG_SLUB_DEBUG is not set
+# CONFIG_SCHEDSTATS is not set
+# CONFIG_X86_DEBUG_FPU is not set
+# CONFIG_DEBUG_MEMORY_INIT is not set
+# CONFIG_DEBUG_WX is not set
+# CONFIG_DEBUG_MISC is not set
+# CONFIG_DYNAMIC_DEBUG is not set
+# CONFIG_DYNAMIC_DEBUG_CORE is not set
+# CONFIG_BLK_DEBUG_FS is not set
+# CONFIG_PM_DEBUG is not set
+# CONFIG_KFENCE is not set

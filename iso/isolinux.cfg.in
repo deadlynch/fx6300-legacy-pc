@@ -1,0 +1,35 @@
+UI vesamenu.c32
+PROMPT 0
+TIMEOUT 150
+ONTIMEOUT linux
+MENU TITLE @@BOOT_TITLE@@
+MENU TABMSG Setas + ENTER / Arrows + ENTER
+MENU AUTOBOOT # s...
+MENU BACKGROUND @@SPLASHIMAGE@@
+MENU WIDTH 78
+MENU MARGIN 1
+MENU ROWS 12
+MENU VSHIFT 2
+MENU TIMEOUTROW 13
+MENU TABMSGROW 2
+MENU COLOR title        * #FFFFFFFF *
+MENU COLOR border       * #00000000 #00000000 none
+MENU COLOR sel          * #ffffffff #FF5255FF *
+
+LABEL linux
+MENU LABEL Iniciar / Start
+KERNEL /boot/vmlinuz
+APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ pci=big_root_window
+
+LABEL seguro
+MENU LABEL Modo seguro, se travar / Safe mode, if it freezes
+KERNEL /boot/vmlinuz
+APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@
+
+LABEL memtest
+MENU LABEL Testar memoria / Memory test
+LINUX /boot/memtest.bin
+
+LABEL poweroff
+MENU LABEL Desligar / Power off
+COM32 poweroff.c32

@@ -1,0 +1,10 @@
+#!/bin/sh
+# swap comprimido em RAM: metade da memoria, entre 1 e 12 GB
+exec 2>&1
+if ! grep -q '^/dev/zram' /proc/swaps; then
+    modprobe zram
+    gb=$(awk '/^MemTotal/{g=int($2/2097152+0.5); if(g<1)g=1; if(g>12)g=12; print g}' /proc/meminfo)
+    dev=$(zramctl --find --size "${gb}G" --algorithm lz4) || dev=$(zramctl --find --size "${gb}G") || exec pause
+    mkswap "$dev" >/dev/null && swapon -p 100 "$dev"
+fi
+exec pause

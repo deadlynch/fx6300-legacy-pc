@@ -1,0 +1,5 @@
+#!/bin/sh
+# Entrada de emergencia: kernel do Void mais novo, sem Resizable BAR e com as protecoes da CPU
+v=$(ls /boot/vmlinuz-* 2>/dev/null | grep -v -- -tkg- | sort -V | tail -1)
+GRUB_TOP_LEVEL="$v" GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4" GRUB_DISABLE_SUBMENU=y /etc/grub.d/10_linux 2>/dev/null |
+    awk '/^menuentry /{f=1; print "menuentry \"Modo seguro / Safe mode\" --class void --id fx-seguro {"; next} f{print} f&&/^}/{exit}'

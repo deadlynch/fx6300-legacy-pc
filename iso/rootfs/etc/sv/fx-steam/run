@@ -1,0 +1,22 @@
+#!/bin/sh
+# Primeiro uso: atualiza o sistema e instala Steam, Heroic (Epic e GOG) e Discord quando houver internet. Depois se desativa.
+exec 2>&1
+S=/run/fx-steam A=/run/fx-apps F=/var/lib/flatpak/app
+APPS="com.heroicgameslauncher.hgl com.discordapp.Discord"
+[ ! -e /run/initramfs/live ] || exec pause
+tem_apps() { for a in $APPS; do [ -e "$F/$a/current/active" ] || return 1; done; }
+if ! xbps-query steam >/dev/null 2>&1; then
+    echo esperando >$S
+    until xbps-install -S >/dev/null 2>&1; do sleep 10; done
+    echo instalando >$S
+    xbps-install -yu xbps && xbps-install -yu && xbps-install -y steam || { echo esperando >$S; exec sleep 60; }    # o runit tenta de novo
+fi
+echo pronto >$S
+if ! tem_apps; then
+    echo instalando >$A
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    # um de cada vez: se um falhar, o outro ja fica pronto
+    for a in $APPS; do flatpak install --system -y --noninteractive flathub "$a"; done
+    tem_apps || exec sleep 60
+fi
+echo pronto >$A; rm -f /var/service/fx-steam; exec pause

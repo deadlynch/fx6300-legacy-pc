@@ -1,0 +1,4 @@
+FROM ghcr.io/void-linux/void-glibc-full:latest
+RUN xbps-install -Syu xbps && xbps-install -yu && xbps-install -y bash base-devel bc bison flex clang lld llvm git curl perl python3 cpio kmod \
+    xz zstd lz4 rsync elfutils-devel openssl-devel ncurses-devel ccache pahole tar util-linux sudo gawk
+RUN useradd -m fx
