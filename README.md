@@ -29,7 +29,11 @@ Based on [Void Linux](https://voidlinux.org) with the XFCE desktop. **Unofficial
 
 ## Installing
 
-1. **[Download the image](https://github.com/deadlynch/fx6300-legacy-pc/releases)** (the `.iso` file) **and write it to a USB stick** with [balenaEtcher](https://etcher.balena.io), which runs on Windows, Mac and Linux.
+1. **[Download the image](https://github.com/deadlynch/fx6300-legacy-pc/releases)** (the `.iso` file) **and write it to a USB stick** with one of these free programs:
+   - **[balenaEtcher](https://etcher.balena.io)** (Windows, Mac and Linux), the simplest: pick the image, pick the USB stick and click **Flash**.
+   - **[Rufus](https://rufus.ie/en/)** (Windows only): pick the USB stick and the image and click **Start**. If it asks for the write mode, choose **DD Image**.
+
+   Copying the `.iso` file onto the USB stick doesn't work. After writing, Windows may ask to format the USB stick: **click Cancel**.
 2. **Start the PC from the USB stick.** When it turns on, press the boot menu key: F8 on ASUS, F12 on Gigabyte, F11 on MSI and ASRock.
 3. **Follow the installer,** which opens by itself: language, disk, your name and a password.
 4. **Restart, remove the USB stick and connect to the internet.** Steam, Heroic (Epic and GOG) and Discord install themselves.

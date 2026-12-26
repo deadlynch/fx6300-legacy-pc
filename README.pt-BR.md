@@ -29,7 +29,11 @@ Baseado no [Void Linux](https://voidlinux.org) com a área de trabalho XFCE. **N
 
 ## Como instalar
 
-1. **[Baixe a imagem](https://github.com/deadlynch/fx6300-legacy-pc/releases)** (arquivo `.iso`) **e grave no pendrive** com o [balenaEtcher](https://etcher.balena.io), que funciona no Windows, no Mac e no Linux.
+1. **[Baixe a imagem](https://github.com/deadlynch/fx6300-legacy-pc/releases)** (arquivo `.iso`) **e grave no pendrive** com um destes programas gratuitos:
+   - **[balenaEtcher](https://etcher.balena.io)** (Windows, Mac e Linux), o mais simples: escolha a imagem, escolha o pendrive e clique em **Flash**.
+   - **[Rufus](https://rufus.ie/pt_BR/)** (só Windows): escolha o pendrive e a imagem e clique em **Iniciar**. Se ele perguntar o modo de gravação, escolha **Imagem DD**.
+
+   Copiar o arquivo `.iso` para dentro do pendrive não funciona. Depois de gravar, o Windows pode pedir para formatar o pendrive: **clique em Cancelar**.
 2. **Inicie o PC pelo pendrive.** Ao ligar, aperte a tecla do menu de boot: F8 na ASUS, F12 na Gigabyte, F11 na MSI e na ASRock.
 3. **Siga o instalador,** que abre sozinho: idioma, disco, seu nome e uma senha.
 4. **Reinicie, retire o pendrive e conecte-se à internet.** Steam, Heroic (Epic e GOG) e Discord são instalados sozinhos.
