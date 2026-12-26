@@ -4,7 +4,7 @@
 
 A Linux image that turns an old AMD FX PC into a gaming machine, already set up. Install, log in, play. **You don't need to know Linux.**
 
-> ⚠️ **In development, no download yet.** The image has only been tested in a virtual machine. The FX kernel, Resizable BAR and games haven't been tested with it on a real PC yet.
+> ⚠️ **Beta: [download it here](https://github.com/deadlynch/fx6300-legacy-pc/releases).** Installing has only been tested in a virtual machine. The FX kernel started on an FX-6300 with an RX 580, with Resizable BAR on, but hasn't been tested with games yet.
 
 Based on [Void Linux](https://voidlinux.org) with the XFCE desktop. **Unofficial**: not affiliated with the Void Linux project.
 
@@ -29,7 +29,7 @@ Based on [Void Linux](https://voidlinux.org) with the XFCE desktop. **Unofficial
 
 ## Installing
 
-1. **Write the image to a USB stick** with [balenaEtcher](https://etcher.balena.io), which runs on Windows, Mac and Linux.
+1. **[Download the image](https://github.com/deadlynch/fx6300-legacy-pc/releases)** (the `.iso` file) **and write it to a USB stick** with [balenaEtcher](https://etcher.balena.io), which runs on Windows, Mac and Linux.
 2. **Start the PC from the USB stick.** When it turns on, press the boot menu key: F8 on ASUS, F12 on Gigabyte, F11 on MSI and ASRock.
 3. **Follow the installer,** which opens by itself: language, disk, your name and a password.
 4. **Restart, remove the USB stick and connect to the internet.** Steam, Heroic (Epic and GOG) and Discord install themselves.
