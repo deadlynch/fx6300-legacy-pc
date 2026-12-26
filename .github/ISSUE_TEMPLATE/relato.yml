@@ -1,0 +1,61 @@
+name: Relato de teste ou problema / Test or problem report
+description: Conte como foi no seu PC, funcionando ou não. / Tell us how it went on your PC, working or not.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pode escrever em português ou inglês. Não inclua senhas nem dados pessoais.
+        You can write in Portuguese or English. Don't include passwords or personal data.
+  - type: dropdown
+    id: resultado
+    attributes:
+      label: Como foi? / How did it go?
+      options:
+        - Funcionou / It worked
+        - Funcionou com problemas / It worked, with problems
+        - Não funcionou / It didn't work
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: Processador / Processor
+      placeholder: FX-6300
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Placa de vídeo / Graphics card
+      placeholder: RX 580 8 GB
+    validations:
+      required: true
+  - type: input
+    id: placa
+    attributes:
+      label: Placa-mãe / Motherboard
+      placeholder: ASUS M5A78L-M
+  - type: input
+    id: versao
+    attributes:
+      label: Versão da imagem / Image version
+      placeholder: 0.1 beta
+    validations:
+      required: true
+  - type: textarea
+    id: relato
+    attributes:
+      label: O que aconteceu? / What happened?
+      description: |
+        Em que momento? No pendrive, na instalação, ao ligar ou em um jogo (qual)? Uma foto da tela ajuda.
+        When? On the USB stick, installing, starting up or in a game (which one)? A photo of the screen helps.
+    validations:
+      required: true
+  - type: textarea
+    id: relatorio
+    attributes:
+      label: Relatório da Central FX / FX Center report
+      description: |
+        Se o PC ligar, abra a Central FX, clique em "Copiar relatório para pedir ajuda" e cole aqui.
+        If the PC starts, open the FX Center, click "Copy report to ask for help" and paste it here.
+      render: text

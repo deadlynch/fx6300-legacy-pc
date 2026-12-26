@@ -2,6 +2,8 @@
 
 *[Versão em português](README.pt-BR.md)*
 
+**More performance and more years of use for old PCs.**
+
 A Linux image that turns an old AMD FX PC into a gaming machine, already set up. Install, log in, play. **You don't need to know Linux.**
 
 > ⚠️ **Beta: [download it here](https://github.com/deadlynch/fx6300-legacy-pc/releases).** Installing has only been tested in a virtual machine. The FX kernel started on an FX-6300 with an RX 580, with Resizable BAR on, but hasn't been tested with games yet.
@@ -128,7 +130,7 @@ What matters is that the card **offers the feature**, not its name. The installe
 | **RX 6400 and RX 6500 XT** | Not recommended: they use only 4 PCIe lanes, and FX motherboards are PCIe 2.0 or older |
 | **R7, R9 and HD** | Varies by model. The installer tells you whether yours works |
 
-Tried another card? [Let us know](https://github.com/deadlynch/fx6300-legacy-pc/issues).
+Tried another card? [Let us know](https://github.com/deadlynch/fx6300-legacy-pc/issues/new/choose).
 
 ### What if my card doesn't have Resizable BAR?
 
@@ -146,7 +148,7 @@ That's not the goal. The Resizable BAR trick only exists on AMD processors from 
 
 Maybe. It depends on the results with FX chips and on how far the project grows. There is no date and no promise: the focus now is making the FX version work well.
 
-Each platform would need its own kernel, tweaks and testing on real PCs. If you'd like a version for yours, [tell us what PC you have](https://github.com/deadlynch/fx6300-legacy-pc/issues) and whether you can help test.
+Each platform would need its own kernel, tweaks and testing on real PCs. If you'd like a version for yours, [tell us what PC you have](https://github.com/deadlynch/fx6300-legacy-pc/issues/new/choose) and whether you can help test.
 
 ### Why turn off the processor's protections?
 
