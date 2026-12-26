@@ -6,6 +6,8 @@
 
 Uma imagem de Linux que transforma um PC AMD FX antigo em uma máquina de jogos já configurada. Instale, entre e jogue. **Não precisa entender de Linux.**
 
+![Área de trabalho com os ícones de Steam, Heroic, Discord, Firefox e Central FX](docs/img/desktop-pt.png)
+
 > ⚠️ **Versão beta: [baixe aqui](https://github.com/deadlynch/fx6300-legacy-pc/releases).** A instalação só foi testada em máquina virtual. O kernel para FX ligou em um FX-6300 com RX 580, com o Resizable BAR ativo, mas ainda não foi testado com jogos.
 
 Baseado no [Void Linux](https://voidlinux.org) com a área de trabalho XFCE. **Não oficial**: sem vínculo com o projeto Void Linux.
@@ -40,7 +42,13 @@ Baseado no [Void Linux](https://voidlinux.org) com a área de trabalho XFCE. **N
 3. **Siga o instalador,** que abre sozinho: idioma, disco, seu nome e uma senha.
 4. **Reinicie, retire o pendrive e conecte-se à internet.** Steam, Heroic (Epic e GOG) e Discord são instalados sozinhos.
 
+![Instalador pedindo para escolher o idioma](docs/img/installer.png)
+
 No primeiro uso, abre a **Central FX**. Ela mostra se o PC está certo, atualiza o sistema e copia um relatório, sem dados pessoais, para você pedir ajuda.
+
+![Central FX com os botões de jogos, a verificação do PC e a manutenção](docs/img/center-pt.png)
+
+*Imagens feitas em uma máquina virtual, que não tem placa AMD. Por isso os dois avisos em vermelho: em um PC compatível, eles ficam verdes.*
 
 ### O PC travou ao ligar?
 
@@ -67,6 +75,8 @@ Espelhar não é backup: um arquivo apagado some dos dois discos.
 | **Emuladores** | Limites do sistema já ajustados para RPCS3, Lutris e Wine, que não vêm instalados |
 | **Controles e fones** | Bluetooth e as regras de controles da Steam |
 | **Dia a dia** | Firefox, arquivos .zip e .7z, PDF, vídeos, captura de tela (Print Screen) e HDs do Windows |
+
+![Menu de programas](docs/img/menu-pt.png)
 
 A tela não apaga nem bloqueia sozinha, para não atrapalhar quem joga com controle.
 

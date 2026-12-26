@@ -6,6 +6,8 @@
 
 A Linux image that turns an old AMD FX PC into a gaming machine, already set up. Install, log in, play. **You don't need to know Linux.**
 
+![Desktop with the Steam, Heroic, Discord, Firefox and FX Center icons](docs/img/desktop-en.png)
+
 > ⚠️ **Beta: [download it here](https://github.com/deadlynch/fx6300-legacy-pc/releases).** Installing has only been tested in a virtual machine. The FX kernel started on an FX-6300 with an RX 580, with Resizable BAR on, but hasn't been tested with games yet.
 
 Based on [Void Linux](https://voidlinux.org) with the XFCE desktop. **Unofficial**: not affiliated with the Void Linux project.
@@ -40,7 +42,13 @@ Based on [Void Linux](https://voidlinux.org) with the XFCE desktop. **Unofficial
 3. **Follow the installer,** which opens by itself: language, disk, your name and a password.
 4. **Restart, remove the USB stick and connect to the internet.** Steam, Heroic (Epic and GOG) and Discord install themselves.
 
+![Installer asking you to choose a language](docs/img/installer.png)
+
 The first time you log in, the **FX Center** opens. It shows whether your PC is all right, updates the system and copies a report, with no personal data, that you can use to ask for help.
+
+![FX Center with the games buttons, the PC check and maintenance](docs/img/center-en.png)
+
+*Pictures taken in a virtual machine, which has no AMD card. That's why two items are red: on a supported PC, they turn green.*
 
 ### PC froze while starting?
 
@@ -67,6 +75,8 @@ Mirroring is not a backup: a deleted file is gone from both disks.
 | **Emulators** | System limits already set for RPCS3, Lutris and Wine, which are not installed |
 | **Controllers and headsets** | Bluetooth and Steam's controller rules |
 | **Everyday use** | Firefox, .zip and .7z files, PDF, videos, screenshots (Print Screen) and Windows drives |
+
+![Applications menu](docs/img/menu-en.png)
 
 The screen never turns off or locks by itself, so it won't get in the way when you play with a controller.
 
