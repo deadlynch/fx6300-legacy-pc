@@ -12,6 +12,8 @@ This is a hobby project. It holds the final setup and the build configs, for any
 
 ## Start here (FX-6300 to FX-8350, Void Linux)
 
+> ⚠️ **Beta:** `fx-tune.sh` has only been tested on a simulated system, not yet on a real installation. Run it with `--dry-run` first and keep a backup of your files.
+
 [`fx-tune.sh`](fx-tune.sh) detects your hardware, explains each step in plain words and asks before changing anything. You don't need to know Linux well.
 
 ```sh

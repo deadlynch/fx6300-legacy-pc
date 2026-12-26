@@ -590,6 +590,10 @@ if [ $MODE = check ]; then show_check; exit 0; fi
 if [ $MODE = menu ]; then
     if [ "$OS" != void ] || [ $KIND = other ]; then show_check; exit 1; fi
 fi
+if [ $MODE = menu ]; then
+    warn "BETA: este script ainda não foi testado em uma instalação real. Tenha um backup dos seus arquivos." "BETA: this script has not been tested on a real installation yet. Keep a backup of your files."
+    [ $DRY = 1 ] || t "    Para só ver o que ele faria, sem mudar nada: bash fx-tune.sh --dry-run" "    To only see what it would do, changing nothing: bash fx-tune.sh --dry-run"
+fi
 become_root
 if [ $MODE = undo ]; then step_undo; exit; fi
 

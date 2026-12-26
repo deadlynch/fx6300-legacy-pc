@@ -12,6 +12,8 @@ Um PC AM3+ de 2012 tunado para jogar em 2026 no Linux: **AMD FX-6300 + RX 580 20
 
 ## Comece por aqui (FX-6300 a FX-8350, Void Linux)
 
+> ⚠️ **Beta:** o `fx-tune.sh` só foi testado em um sistema simulado, ainda não em uma instalação real. Rode antes com `--dry-run` e tenha um backup dos seus arquivos.
+
 O [`fx-tune.sh`](fx-tune.sh) detecta seu hardware, explica cada etapa em linguagem simples e pergunta antes de mudar qualquer coisa. Não precisa entender muito de Linux.
 
 ```sh
