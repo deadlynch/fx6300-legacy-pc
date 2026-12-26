@@ -74,6 +74,16 @@ O botão **Atualizar o sistema**, na Central FX, atualiza tudo, **menos o kernel
 
 ## Perguntas frequentes
 
+### Por que este projeto existe?
+
+Para **dar mais desempenho e mais anos de uso a hardware antigo**.
+
+Muitos PCs com AMD FX ainda funcionam bem, mas foram deixados de lado. Parte da lentidão nos jogos não vem só da idade: vem de recursos que o hardware tem e que nunca foram ligados. O maior exemplo é o Resizable BAR, que o processador permite, mas o BIOS não oferece.
+
+O objetivo é que mais gente possa jogar com o que já tem, ou com peças usadas e mais acessíveis, sem precisar comprar um PC novo nem entender de Linux. E cada PC que continua em uso é um a menos no lixo.
+
+Ele não faz milagre: um FX não vira um processador atual, e jogos muito pesados continuam pesados. A ideia é tirar dele tudo o que ainda pode dar.
+
 ### Por que o Void Linux como base?
 
 - **É leve.** Poucos programas rodam em segundo plano, o que importa em um processador antigo.

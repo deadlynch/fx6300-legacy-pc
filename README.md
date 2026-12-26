@@ -74,6 +74,16 @@ The **Update the system** button in the FX Center updates everything **except th
 
 ## FAQ
 
+### Why does this project exist?
+
+To **get more performance and more years of use out of old hardware**.
+
+Many AMD FX PCs still work well but have been left behind. Part of their slowness in games isn't just age: it comes from features the hardware has that were never turned on. The biggest example is Resizable BAR, which the processor allows but the BIOS doesn't offer.
+
+The goal is to let more people play with what they already have, or with used, more affordable parts, without buying a new PC or knowing Linux. And every PC that stays in use is one less in the trash.
+
+It's no miracle: an FX won't become a modern processor, and very demanding games will still be demanding. The idea is to get everything it can still give.
+
 ### Why Void Linux as the base?
 
 - **It's light.** Few programs run in the background, which matters on an old processor.
