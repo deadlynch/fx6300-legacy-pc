@@ -20,6 +20,8 @@ if primeira("icones"):
         d = os.path.join(area, os.path.basename(f)); shutil.copy(f, d); os.chmod(d, 0o755)
         # sem esta marca o XFCE pergunta se o atalho e confiavel
         subprocess.run(["gio", "set", "-t", "string", d, "metadata::xfce-exe-checksum", hashlib.sha256(open(d, "rb").read()).hexdigest()])
+    # o XFCE pode estar abrindo a area de trabalho agora e nao ver algum arquivo: manda reler depois
+    subprocess.Popen(["sh", "-c", "for i in 4 10; do sleep $i; xfdesktop --reload; done"], start_new_session=True)
 MSG = {
  1: t("Sua placa de vídeo não é compatível.\n\nEste sistema precisa de uma placa AMD com Resizable BAR. Sem ela, não espere ganho de desempenho, e muitos jogos podem nem abrir.",
       "Your graphics card is not supported.\n\nThis system needs an AMD card with Resizable BAR. Without it, don't expect better performance, and many games may not even start."),
